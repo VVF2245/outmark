@@ -6,17 +6,12 @@ import {
   retryJob,
   revealInFolder,
   toConversionError,
-  type ConversionError,
   type Job,
 } from "../../shared/ipc";
+import { errorMessage } from "../../shared/errors";
 import { baseName } from "../../shared/files";
 import { t } from "../../shared/i18n";
 import { groupByBatch, reportText, summarize } from "../../shared/batch";
-
-export function errorMessage(error: ConversionError): string {
-  const { code, ...params } = error;
-  return t(`error.${code}`, params as Record<string, string>);
-}
 
 /** Retry is possible for jobs that ended without a result. */
 function canRetry(job: Job): boolean {

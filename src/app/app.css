@@ -7,6 +7,7 @@
   --bg: #ffffff;
   --band: #f6f6f4;
   --line: #e5e5e2;
+  --line-strong: #cfcfca; /* borders of controls */
   --fg: #1a1a18;
   --muted: #5c5c57;
   --accent: #b84f0a;
@@ -61,6 +62,7 @@
     --bg: #151412;
     --band: #1c1b19;
     --line: #2e2d2a;
+    --line-strong: #45433f;
     --fg: #f2f1ee;
     --muted: #a5a39d;
     --accent: #f0883e;
@@ -78,6 +80,7 @@
   --bg: #151412;
   --band: #1c1b19;
   --line: #2e2d2a;
+  --line-strong: #45433f;
   --fg: #f2f1ee;
   --muted: #a5a39d;
   --accent: #f0883e;
@@ -196,6 +199,15 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Status dot: takes the text colour. Always next to a text that says the same. */
 .dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.dot-ok { color: var(--ok); }
+.dot-warn { color: var(--warn); }
+.dot-err { color: var(--err); }
+.dot-off { color: var(--muted); }
+.dot-run { background: transparent; border: 2px solid var(--accent); }
+
+/* Results of a batch, see BatchCounts */
+.counts { display: inline-flex; flex-wrap: wrap; gap: 2px var(--space-3); }
+.counts-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 
 .app-footer {
   display: flex;
@@ -234,6 +246,41 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .screen-title h1:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
 .screen-subtitle { margin: 4px 0 0; color: var(--muted); font-size: var(--text-base); }
 .screen-title-extra { flex: none; }
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) { background: var(--hover); }
+.btn-small { min-height: 22px; padding: 0 9px; border-radius: 6px; }
+.btn-primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.btn-primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+
+/* Text button for secondary actions */
+.btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.btn-quiet:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
 
 @media (prefers-reduced-motion: no-preference) {
   .header-btn, .tool-row { transition: background-color 0.12s ease; }
@@ -296,7 +343,6 @@ button.link {
 .option input[type="number"], .option select { width: 9em; }
 .option-block { padding: 2px 0 6px; }
 .option-block .option { padding-bottom: 2px; }
-.output-folder { margin-top: 12px; overflow-wrap: anywhere; }
 .option-help { margin: 0; font-size: 0.87em; color: var(--muted); }
 
 .job {

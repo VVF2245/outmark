@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Job } from "./ipc/bindings/Job.ts";
-import { groupByBatch, reportText, summarize } from "./batch.ts";
+import { groupByBatch, hasWarnings, reportText, summarize } from "./batch.ts";
 
 function job(id: string, batch: string, status: Job["status"], input = `C:\\docs\\f${id}.pdf`): Job {
   return { id, toolId: "pdf_to_md", input, batch, createdAt: 0, status };
@@ -33,7 +33,7 @@ test("summarize counts every state and the global progress", () => {
   ];
   const s = summarize("a", jobs);
   assert.equal(s.total, 5);
-  assert.equal(s.succeeded, 1);
+  assert.equal(s.succeeded, 0);
   assert.equal(s.withWarnings, 1);
   assert.equal(s.failed, 1);
   assert.equal(s.cancelled, 1);
@@ -43,6 +43,22 @@ test("summarize counts every state and the global progress", () => {
   // done: 1 + 1 + 1 + 0.5 + 0 over 5 jobs
   assert.equal(s.progress, 3.5 / 5);
   assert.equal(s.finished, false);
+});
+
+test("explanations do not count as warnings, and the counts add up to the total", () => {
+  const info = { code: "modeChosenNotes", detail: "", page: null };
+  const real = { code: "imagesSkipped", detail: "3", page: null };
+  const jobs = [
+    job("1", "a", { state: "succeeded", outcome: outcome() }),
+    job("2", "a", { state: "succeeded", outcome: outcome([info]) }),
+    job("3", "a", { state: "succeeded", outcome: outcome([info, real]) }),
+    job("4", "a", { state: "failed", error: { code: "corrupt" } }),
+  ];
+  assert.deepEqual(jobs.map(hasWarnings), [false, false, true, false]);
+  const s = summarize("a", jobs);
+  assert.equal(s.succeeded, 2);
+  assert.equal(s.withWarnings, 1);
+  assert.equal(s.succeeded + s.withWarnings + s.failed + s.cancelled, s.total);
 });
 
 test("a batch is finished when nothing is queued or running", () => {

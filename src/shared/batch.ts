@@ -8,8 +8,9 @@ export interface BatchSummary {
   total: number;
   queued: number;
   running: number;
+  /** Succeeded without warnings: the counts add up to the total. */
   succeeded: number;
-  /** Succeeded with at least one warning. */
+  /** Succeeded with at least one warning (see `hasWarnings`). */
   withWarnings: number;
   failed: number;
   cancelled: number;
@@ -18,6 +19,22 @@ export interface BatchSummary {
   /** 0..1: finished jobs count 1, the running one its own progress, queued ones 0. */
   progress: number;
   finished: boolean;
+}
+
+/** Report entries that only explain what was done. They are always shown, but a file that
+ * has nothing else is not "with warnings" (with automatic mode, almost every PDF has one). */
+const INFO_CODES: readonly string[] = ["modeChosenNotes", "modeChosenSlides", "pageRendered"];
+
+export function isInfo(code: string): boolean {
+  return INFO_CODES.includes(code);
+}
+
+/** The job succeeded, but its report has something the user should check. */
+export function hasWarnings(job: Job): boolean {
+  return (
+    job.status.state === "succeeded" &&
+    job.status.outcome.report.warnings.some((warning) => !isInfo(warning.code))
+  );
 }
 
 /** Groups jobs by batch. Batches and the jobs inside them keep the order they arrived in. */
@@ -57,8 +74,8 @@ export function summarize(batch: string, jobs: Job[]): BatchSummary {
         done += status.progress;
         break;
       case "succeeded":
-        summary.succeeded += 1;
-        if (status.outcome.report.warnings.length > 0) summary.withWarnings += 1;
+        if (hasWarnings(job)) summary.withWarnings += 1;
+        else summary.succeeded += 1;
         summary.terminated += 1;
         done += 1;
         break;

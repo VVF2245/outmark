@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { ConvertPanel } from "../features/convert/ConvertPanel";
 import { Home } from "../features/home/Home";
-import { JobList, errorMessage } from "../features/jobs/JobList";
+import { JobList } from "../features/jobs/JobList";
 import { useJobs } from "../features/jobs/useJobs";
+import { useOutputFolder } from "../features/output/useOutputFolder";
+import { errorMessage } from "../shared/errors";
 import { t } from "../shared/i18n";
 import { listTools, toConversionError, type ToolDescriptor } from "../shared/ipc";
 import { back, canGoBack, current, initialHistory, open, type Screen } from "../shared/navigation";
@@ -18,6 +20,7 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   // Jobs live here so their updates arrive whichever screen is open.
   const { jobs, upsert, replaceAll } = useJobs();
+  const output = useOutputFolder();
 
   useEffect(() => {
     listTools()
@@ -54,7 +57,7 @@ export default function App() {
           <div key={tool.id}>
             <ScreenTitle title={t(tool.name)} subtitle={t(tool.description)} />
             <div className="screen-body">
-              <ConvertPanel tool={tool} onJobs={(created) => created.forEach(upsert)} />
+              <ConvertPanel tool={tool} output={output} onJobs={(created) => created.forEach(upsert)} />
             </div>
           </div>
         )}

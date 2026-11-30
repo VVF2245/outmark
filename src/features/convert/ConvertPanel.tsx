@@ -8,25 +8,26 @@ import {
   type OptionValue,
   type ToolDescriptor,
 } from "../../shared/ipc";
+import { errorMessage } from "../../shared/errors";
 import { baseName, mergeFiles, splitAccepted } from "../../shared/files";
 import { t } from "../../shared/i18n";
-import { errorMessage } from "../jobs/JobList";
 import { OptionsForm, defaultValues, type OptionValues } from "./OptionsForm";
-import { useOutputFolder } from "./OutputFolder";
+import { OutputFolderField } from "../output/OutputFolderField";
+import type { OutputFolder } from "../output/useOutputFolder";
 
 interface Props {
   tool: ToolDescriptor;
+  output: OutputFolder;
   onJobs: (jobs: Job[]) => void;
 }
 
 /** Drop files, tweak the options, convert. Works for any tool through its descriptor. */
-export function ConvertPanel({ tool, onJobs }: Props) {
+export function ConvertPanel({ tool, output, onJobs }: Props) {
   const [files, setFiles] = useState<string[]>([]);
   const [values, setValues] = useState<OptionValues>(() => defaultValues(tool.options));
   const [hovering, setHovering] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState(false);
-  const output = useOutputFolder();
 
   // The drop handler must always see the current tool without re-subscribing.
   const accepted = useRef(tool.inputs);
@@ -139,7 +140,7 @@ export function ConvertPanel({ tool, onJobs }: Props) {
         onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
       />
 
-      {output.control}
+      <OutputFolderField folder={output} />
 
       <button
         type="button"
