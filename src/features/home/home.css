@@ -4,7 +4,6 @@
   margin: 0;
   padding: 7px var(--space-page);
   background: var(--band);
-  border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   font-family: var(--font-ui);
   font-size: var(--text-xs);
@@ -22,7 +21,7 @@
   align-items: center;
   gap: 14px;
   width: 100%;
-  padding: 14px var(--space-page);
+  padding: 10px calc(var(--space-page) - 2px);
   border: 2px solid transparent;
   border-radius: 0;
   background: transparent;
@@ -31,18 +30,18 @@
   font: inherit;
 }
 .tool-row:hover { background: var(--hover); }
-.tool-row:focus-visible { outline: none; border-color: var(--focus); }
+.tool-row:focus-visible { outline: none; border-color: var(--focus); background: var(--band); }
 
 .tool-icon {
   display: grid;
   place-items: center;
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--bg);
-  color: var(--accent);
+  color: var(--fg);
 }
 
 .tool-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
@@ -52,6 +51,9 @@
 .tool-formats {
   flex: 0 1 auto;
   max-width: 40%;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--muted);

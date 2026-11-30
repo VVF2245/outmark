@@ -162,11 +162,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .header-btn.icon-only { width: 30px; padding: 0; justify-content: center; }
 .header-btn:hover:not(:disabled) { background: var(--hover); }
-.header-btn[aria-current="page"] { background: var(--hover); }
+.header-btn[aria-current="page"]:not(.brand) { background: var(--hover); }
 .brand-name { font-weight: 700; font-size: var(--text-md); }
 
 .crumb { display: inline-flex; gap: 6px; color: var(--muted); min-width: 0; }
-.crumb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.crumb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .count {
   min-width: 18px;
@@ -179,10 +179,23 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   text-align: center;
 }
 
-.alerts { display: flex; align-items: center; gap: var(--space-3); }
-.alert { font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
-.alert-error { color: var(--err); }
-.alert-warning { color: var(--warn); }
+.alerts { display: flex; align-items: center; gap: var(--space-2); }
+.alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: var(--text-sm);
+  line-height: 18px;
+  white-space: nowrap;
+}
+.alert-error .dot { color: var(--err); }
+.alert-warning .dot { color: var(--warn); }
+
+/* Status dot: takes the text colour. Always next to a text that says the same. */
+.dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 
 .app-footer {
   display: flex;
@@ -206,7 +219,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-5) var(--space-page) var(--space-4);
+  padding: 16px var(--space-page) 14px;
+  border-bottom: 1px solid var(--line);
 }
 .screen-title-text { min-width: 0; }
 .screen-title h1 {

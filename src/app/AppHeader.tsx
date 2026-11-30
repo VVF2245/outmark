@@ -49,7 +49,7 @@ export function AppHeader({ screen, title, canGoBack, activeJobs, alerts, onBack
           className="header-btn brand"
           onClick={() => onNavigate({ name: "home" })}
           aria-current={page(screen.name === "home")}
-          aria-label={t("nav.home")}
+          title={t("nav.home")}
         >
           <AppIcon size={20} />
           <span className="brand-name">{t("app.title")}</span>
@@ -81,7 +81,7 @@ export function AppHeader({ screen, title, canGoBack, activeJobs, alerts, onBack
         <div className="alerts" role="status">
           {alerts.map((alert) => (
             <span key={alert.kind} className={`alert alert-${alert.kind}`}>
-              <span aria-hidden="true">●</span> {alert.text}
+              <span className="dot" aria-hidden="true" /> {alert.text}
             </span>
           ))}
         </div>
