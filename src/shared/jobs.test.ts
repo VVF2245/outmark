@@ -5,7 +5,7 @@ import type { Job } from "./ipc/bindings/Job.ts";
 import { mergeJob, mergeList } from "./jobs.ts";
 
 function job(status: Job["status"]): Job {
-  return { id: "1", toolId: "pdf_to_md", input: "a.pdf", batch: "b", status };
+  return { id: "1", toolId: "pdf_to_md", input: "a.pdf", batch: "b", createdAt: 0, status };
 }
 
 const queued = job({ state: "queued" });

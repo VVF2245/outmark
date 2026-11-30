@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use outmark_core::{
     CancelToken, ConversionError, ConversionRequest, Job, JobStatus, Progress, Tool,
@@ -58,6 +59,11 @@ pub struct JobManager {
     shared: Arc<Shared>,
     next_id: AtomicU64,
     next_batch: AtomicU64,
+}
+
+/// Milliseconds since the Unix epoch (0 if the clock is before it).
+fn now_millis() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
 }
 
 fn lock(shared: &Shared) -> MutexGuard<'_, State> {
@@ -134,6 +140,7 @@ impl JobManager {
             message: format!("unknown tool: {}", request.tool_id),
         })?;
         let batch = format!("batch-{}", self.next_batch.fetch_add(1, Ordering::Relaxed));
+        let created_at = now_millis();
 
         let created = change(&self.shared, self.sink.as_ref(), |state, touched| {
             let mut created = Vec::new();
@@ -144,6 +151,7 @@ impl JobManager {
                     tool_id: request.tool_id.clone(),
                     input: input.clone(),
                     batch: batch.clone(),
+                    created_at,
                     status: JobStatus::Queued,
                 };
                 let entry = Entry {
@@ -206,7 +214,7 @@ impl JobManager {
             .parse()
             .map_err(|_| ConversionError::Internal { message: format!("no job {id}") })?;
         change(&self.shared, self.sink.as_ref(), |state, touched| -> Result<(), ConversionError> {
-            let (batch, tool, request, tool_id) = {
+            let (batch, created_at, tool, request, tool_id) = {
                 let entry = state
                     .jobs
                     .get(&old)
@@ -216,7 +224,13 @@ impl JobManager {
                         message: format!("job {id} is not failed or cancelled"),
                     });
                 }
-                (entry.job.batch.clone(), entry.tool.clone(), entry.request.clone(), entry.job.tool_id.clone())
+                (
+                    entry.job.batch.clone(),
+                    entry.job.created_at,
+                    entry.tool.clone(),
+                    entry.request.clone(),
+                    entry.job.tool_id.clone(),
+                )
             };
             state.jobs.remove(&old);
 
@@ -226,6 +240,7 @@ impl JobManager {
                 tool_id,
                 input: request.inputs[0].clone(),
                 batch,
+                created_at,
                 status: JobStatus::Queued,
             };
             touched.push(job.clone());
@@ -485,6 +500,26 @@ mod tests {
         assert_eq!(again.batch, created[0].batch);
         let jobs = wait_until(&m, all_finished);
         assert!(matches!(by_id(&jobs, &again.id).status, JobStatus::Failed { .. }));
+    }
+
+    #[test]
+    fn a_batch_shares_its_creation_time_and_a_retry_keeps_it() {
+        let (m, _) = manager();
+        let before = now_millis();
+        let first = m.start(request(&["fail", "ok"])).unwrap();
+        let after = now_millis();
+        assert_eq!(first[0].created_at, first[1].created_at);
+        assert!((before..=after).contains(&first[0].created_at));
+        wait_until(&m, all_finished);
+
+        std::thread::sleep(Duration::from_millis(5));
+        let second = m.start(request(&["ok"])).unwrap();
+        assert!(second[0].created_at > first[0].created_at);
+
+        let jobs = m.retry(&first[0].id).unwrap();
+        let again = jobs.iter().find(|j| j.input == "fail").expect("the copy is listed");
+        assert_eq!(again.created_at, first[0].created_at);
+        wait_until(&m, all_finished);
     }
 
     #[test]

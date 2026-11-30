@@ -5,7 +5,7 @@ import type { Job } from "./ipc/bindings/Job.ts";
 import { groupByBatch, reportText, summarize } from "./batch.ts";
 
 function job(id: string, batch: string, status: Job["status"], input = `C:\\docs\\f${id}.pdf`): Job {
-  return { id, toolId: "pdf_to_md", input, batch, status };
+  return { id, toolId: "pdf_to_md", input, batch, createdAt: 0, status };
 }
 
 const outcome = (warnings: { code: string; detail: string; page: number | null }[] = []) => ({

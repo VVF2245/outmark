@@ -9,4 +9,8 @@ input: string,
 /**
  * Jobs created by one request share a batch id.
  */
-batch: string, status: JobStatus, };
+batch: string, 
+/**
+ * When the batch was created, in milliseconds since the Unix epoch. Shared by its jobs.
+ */
+createdAt: number, status: JobStatus, };

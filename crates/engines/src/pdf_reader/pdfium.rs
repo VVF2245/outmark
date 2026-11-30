@@ -154,6 +154,11 @@ pub fn with_document<T>(
     f(&document)
 }
 
+/// Number of pages of the PDF at `path`, without reading any page.
+pub fn page_count(location: &PdfiumLocation, path: &Path) -> Result<u32, ConversionError> {
+    with_document(location, PdfSource::Path(path), |document| Ok(document.pages().len().max(0) as u32))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -174,6 +179,17 @@ mod tests {
             Err(ConversionError::Io { message }) => assert!(message.contains("no-such-file.pdf"), "{message}"),
             other => panic!("expected Io, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn page_count_of_a_fixture_and_of_a_missing_file() {
+        let Some(location) = test_support::pdfium() else { return };
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/pdf/slides.pdf");
+        assert!(page_count(&location, &fixture).unwrap() > 1);
+        assert!(matches!(
+            page_count(&location, Path::new("no-such-file.pdf")),
+            Err(ConversionError::Io { .. })
+        ));
     }
 
     #[test]
