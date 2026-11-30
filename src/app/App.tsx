@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ConvertPanel } from "../features/convert/ConvertPanel";
 import { Home } from "../features/home/Home";
-import { JobList } from "../features/jobs/JobList";
+import { JobsScreen } from "../features/jobs/JobsScreen";
 import { useJobs } from "../features/jobs/useJobs";
 import { useOutputFolder } from "../features/output/useOutputFolder";
 import { errorMessage } from "../shared/errors";
@@ -62,12 +62,7 @@ export default function App() {
           </div>
         )}
         {screen.name === "jobs" && (
-          <>
-            <ScreenTitle title={t("jobs.title")} subtitle={t("jobs.subtitle")} />
-            <div className="screen-body">
-              <JobList jobs={jobs} onReplace={replaceAll} />
-            </div>
-          </>
+          <JobsScreen jobs={jobs} tools={tools} onReplace={replaceAll} />
         )}
         {screen.name === "settings" && (
           <ScreenTitle title={t("settings.title")} subtitle={t("settings.subtitle")} />

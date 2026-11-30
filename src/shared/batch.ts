@@ -117,3 +117,38 @@ export function reportText(
   }
   return lines.join("\n");
 }
+
+/**
+ * Keeps an order stable while the list changes: keys in `previous` that are still in `keys`
+ * keep their place, and new keys go at the end in the order they come. Returns `previous`
+ * itself when nothing changed. The engine lists jobs by id, and a retried job gets a new id,
+ * so the list order alone is not stable.
+ */
+export function stableOrder(previous: readonly string[], keys: readonly string[]): readonly string[] {
+  const present = new Set(keys);
+  const kept = previous.filter((key) => present.has(key));
+  const known = new Set(kept);
+  const added: string[] = [];
+  for (const key of keys) {
+    if (!known.has(key)) {
+      known.add(key);
+      added.push(key);
+    }
+  }
+  return added.length === 0 && kept.length === previous.length ? previous : [...kept, ...added];
+}
+
+/**
+ * Ids of the queued jobs that wait for another one: some job that comes before them in
+ * `jobs` (the order the engine runs them in) is running or queued.
+ */
+export function waitingJobs(jobs: Job[]): Set<string> {
+  const waiting = new Set<string>();
+  let busyBefore = false;
+  for (const job of jobs) {
+    const { state } = job.status;
+    if (state === "queued" && busyBefore) waiting.add(job.id);
+    if (state === "queued" || state === "running") busyBefore = true;
+  }
+  return waiting;
+}
