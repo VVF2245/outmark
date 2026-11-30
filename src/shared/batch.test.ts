@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Job } from "./ipc/bindings/Job.ts";
-import { groupByBatch, hasWarnings, reportText, summarize } from "./batch.ts";
+import { groupByBatch, hasWarnings, reportText, stableOrder, summarize, waitingJobs } from "./batch.ts";
 
 function job(id: string, batch: string, status: Job["status"], input = `C:\\docs\\f${id}.pdf`): Job {
   return { id, toolId: "pdf_to_md", input, batch, createdAt: 0, status };
@@ -69,6 +69,32 @@ test("a batch is finished when nothing is queued or running", () => {
   assert.equal(s.finished, true);
   assert.equal(s.progress, 1);
   assert.equal(summarize("empty", []).progress, 0);
+});
+
+test("stableOrder keeps known keys in place and adds new ones at the end", () => {
+  assert.deepEqual(stableOrder([], ["a", "b"]), ["a", "b"]);
+  assert.deepEqual(stableOrder(["a", "b"], ["b", "a", "c"]), ["a", "b", "c"]);
+  assert.deepEqual(stableOrder(["a", "b", "c"], ["c", "a"]), ["a", "c"]);
+});
+
+test("stableOrder returns the same array when nothing changed", () => {
+  const previous = ["a", "b"];
+  assert.equal(stableOrder(previous, ["b", "a"]), previous);
+});
+
+test("waitingJobs marks queued jobs that have a running or queued job before them", () => {
+  const jobs = [
+    job("1", "a", { state: "queued" }),
+    job("2", "a", { state: "queued" }),
+    job("3", "b", { state: "running", progress: 0.2 }),
+    job("4", "b", { state: "queued" }),
+  ];
+  assert.deepEqual([...waitingJobs(jobs)], ["2", "4"]);
+  assert.deepEqual([...waitingJobs([job("1", "a", { state: "queued" })])], []);
+  assert.deepEqual(
+    [...waitingJobs([job("1", "a", { state: "cancelled" }), job("2", "a", { state: "queued" })])],
+    [],
+  );
 });
 
 test("the report lists each file with its result, warnings and errors", () => {

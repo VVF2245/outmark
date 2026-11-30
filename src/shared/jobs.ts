@@ -2,7 +2,8 @@
 // Types come from the generated bindings: importing the IPC module would load Tauri.
 import type { Job } from "./ipc/bindings/Job";
 
-function isFinished(job: Job): boolean {
+/** The job ended: succeeded, failed or cancelled. */
+export function isFinished(job: Job): boolean {
   const { state } = job.status;
   return state === "succeeded" || state === "failed" || state === "cancelled";
 }
@@ -33,4 +34,10 @@ export function mergeList(current: Job[], list: Job[]): Job[] {
   const merged = list.map((job) => mergeJob(known.get(job.id), job));
   const newer = current.filter((job) => !listed.has(job.id) && !isFinished(job));
   return [...merged, ...newer];
+}
+
+/** The percentage to show for a running job: rounded, and never 100 before it has finished. */
+export function progressPercent(progress: number): number {
+  if (!Number.isFinite(progress)) return 0;
+  return Math.max(0, Math.min(99, Math.round(progress * 100)));
 }
