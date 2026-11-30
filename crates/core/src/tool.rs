@@ -12,6 +12,15 @@ use ts_rs::TS;
 
 use crate::error::ConversionError;
 
+/// Group a tool belongs to on the home screen. The UI translates it as `category.<value>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ToolCategory {
+    /// Turns a file into another format.
+    Convert,
+}
+
 /// Static description of a tool, enough for the UI to render its form.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -22,6 +31,7 @@ pub struct ToolDescriptor {
     pub name: String,
     /// Translation key of the description.
     pub description: String,
+    pub category: ToolCategory,
     /// Accepted input file extensions, lowercase and without the dot.
     pub inputs: Vec<String>,
     /// Extension of the produced files.

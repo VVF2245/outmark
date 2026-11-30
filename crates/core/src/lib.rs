@@ -20,5 +20,5 @@ pub use error::ConversionError;
 pub use job::{Job, JobStatus};
 pub use tool::{
     CancelToken, ConversionOutcome, ConversionReport, ConversionRequest, ConversionWarning,
-    NoProgress, OptionChoice, OptionKind, OptionSpec, OptionValue, Progress, Tool, ToolDescriptor,
+    NoProgress, OptionChoice, OptionKind, OptionSpec, OptionValue, Progress, Tool, ToolCategory, ToolDescriptor,
 };

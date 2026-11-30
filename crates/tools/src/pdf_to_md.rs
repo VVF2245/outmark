@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use outmark_core::{
     CancelToken, ConversionError, ConversionOutcome, ConversionReport, ConversionRequest,
-    ConversionWarning, OptionChoice, OptionKind, OptionSpec, Progress, Tool, ToolDescriptor,
+    ConversionWarning, OptionChoice, OptionKind, OptionSpec, Progress, Tool, ToolCategory, ToolDescriptor,
 };
 use outmark_engines::markdown_writer::{MarkdownOutput, to_markdown};
 use outmark_engines::pdf_reader::images::{
@@ -124,6 +124,7 @@ impl Tool for PdfToMd {
             id: Self::ID.to_string(),
             name: "tool.pdfToMd.name".to_string(),
             description: "tool.pdfToMd.description".to_string(),
+            category: ToolCategory::Convert,
             inputs: Self::EXTENSIONS.iter().map(|e| e.to_string()).collect(),
             outputs: vec!["md".to_string()],
             options: vec![

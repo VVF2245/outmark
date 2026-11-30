@@ -10,4 +10,5 @@ export type { OptionChoice } from "./bindings/OptionChoice";
 export type { OptionKind } from "./bindings/OptionKind";
 export type { OptionSpec } from "./bindings/OptionSpec";
 export type { OptionValue } from "./bindings/OptionValue";
+export type { ToolCategory } from "./bindings/ToolCategory";
 export type { ToolDescriptor } from "./bindings/ToolDescriptor";

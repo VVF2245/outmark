@@ -5,7 +5,7 @@ use std::path::Path;
 
 use outmark_core::{
     CancelToken, ConversionError, ConversionOutcome, ConversionReport, ConversionRequest,
-    OptionChoice, OptionKind, OptionSpec, Progress, Tool, ToolDescriptor,
+    OptionChoice, OptionKind, OptionSpec, Progress, Tool, ToolCategory, ToolDescriptor,
 };
 use outmark_engines::markdown::parse_markdown;
 use outmark_engines::pdf::{Paper, PdfOptions, render_pdf};
@@ -26,6 +26,7 @@ impl Tool for MdToPdf {
             id: Self::ID.to_string(),
             name: "tool.mdToPdf.name".to_string(),
             description: "tool.mdToPdf.description".to_string(),
+            category: ToolCategory::Convert,
             inputs: Self::EXTENSIONS.iter().map(|e| e.to_string()).collect(),
             outputs: vec!["pdf".to_string()],
             options: vec![

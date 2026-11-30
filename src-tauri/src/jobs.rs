@@ -328,6 +328,7 @@ mod tests {
                 id: "fake".into(),
                 name: "n".into(),
                 description: "d".into(),
+                category: outmark_core::ToolCategory::Convert,
                 inputs: vec![],
                 outputs: vec![],
                 options: vec![],
