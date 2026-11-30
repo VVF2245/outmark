@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { ConvertPanel } from "../features/convert/ConvertPanel";
+import { ToolScreen } from "../features/convert/ToolScreen";
 import { Home } from "../features/home/Home";
 import { JobList } from "../features/jobs/JobList";
 import { useJobs } from "../features/jobs/useJobs";
 import { useOutputFolder } from "../features/output/useOutputFolder";
+import { newDraft, type Draft } from "../shared/drafts";
 import { errorMessage } from "../shared/errors";
 import { t } from "../shared/i18n";
-import { listTools, toConversionError, type ToolDescriptor } from "../shared/ipc";
+import { listTools, toConversionError, type Job, type ToolDescriptor } from "../shared/ipc";
 import { back, canGoBack, current, initialHistory, open, type Screen } from "../shared/navigation";
 import { ScreenTitle } from "../shared/ui/ScreenTitle";
 import { AppFooter } from "./AppFooter";
@@ -21,6 +22,9 @@ export default function App() {
   // Jobs live here so their updates arrive whichever screen is open.
   const { jobs, upsert, replaceAll } = useJobs();
   const output = useOutputFolder();
+  // One draft and one last batch per tool, so leaving a screen loses nothing.
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [batches, setBatches] = useState<Record<string, Job[]>>({});
 
   useEffect(() => {
     listTools()
@@ -54,12 +58,21 @@ export default function App() {
           <Home tools={tools} onOpenTool={(id) => navigate({ name: "tool", id })} />
         )}
         {tool && (
-          <div key={tool.id}>
-            <ScreenTitle title={t(tool.name)} subtitle={t(tool.description)} />
-            <div className="screen-body">
-              <ConvertPanel tool={tool} output={output} onJobs={(created) => created.forEach(upsert)} />
-            </div>
-          </div>
+          <ToolScreen
+            key={tool.id}
+            tool={tool}
+            draft={drafts[tool.id] ?? newDraft(tool)}
+            onDraft={(update) =>
+              setDrafts((all) => ({ ...all, [tool.id]: update(all[tool.id] ?? newDraft(tool)) }))
+            }
+            output={output}
+            lastBatch={batches[tool.id] ?? []}
+            onStarted={(created) => {
+              created.forEach(upsert);
+              setBatches((all) => ({ ...all, [tool.id]: created }));
+            }}
+            onOpenJobs={() => navigate({ name: "jobs" })}
+          />
         )}
         {screen.name === "jobs" && (
           <>
