@@ -36,15 +36,22 @@ IMPORTANTE
 CÓMO SE USA
 -----------
 
-1. Arriba, elige qué quieres hacer: "PDF → Markdown" o "Markdown → PDF".
-2. Arrastra tus ficheros a la ventana o pulsa "Buscar ficheros...".
+1. En la pantalla de inicio, elige qué quieres hacer: "PDF → Markdown" o
+   "Markdown → PDF".
+2. Arrastra tus ficheros a la ventana o pulsa "Buscar ficheros…".
 3. Si quieres, cambia las opciones. Cada una explica para qué sirve.
-4. Pulsa "Convertir".
+4. Pulsa "Convertir". El botón muestra cuántos ficheros vas a convertir,
+   por ejemplo "Convertir 3 ficheros".
 5. Cuando termine, pulsa "Mostrar en la carpeta" para ver el resultado.
+   La pantalla de trabajos muestra las conversiones y cómo van.
 
-Los resultados se guardan en tu carpeta Descargas. Puedes elegir otra con
-"Cambiar...". OutMark nunca borra ni modifica el fichero original, y nunca
-sobrescribe un fichero que ya exista.
+Los resultados se guardan en tu carpeta Descargas. Puedes elegir otra en
+Ajustes (el engranaje de arriba a la derecha). OutMark nunca borra ni
+modifica el fichero original, y nunca sobrescribe un fichero que ya exista.
+
+El idioma de OutMark es el de tu sistema: español si tu sistema está en
+español, y si no, inglés. Puedes cambiarlo en Ajustes. Allí también puedes
+cambiar el tema.
 
 
 SI ALGO NO VA BIEN
