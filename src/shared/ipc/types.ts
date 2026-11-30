@@ -4,6 +4,7 @@ export type { ConversionOutcome } from "./bindings/ConversionOutcome";
 export type { ConversionReport } from "./bindings/ConversionReport";
 export type { ConversionRequest } from "./bindings/ConversionRequest";
 export type { ConversionWarning } from "./bindings/ConversionWarning";
+export type { FileInfo } from "./bindings/FileInfo";
 export type { Job } from "./bindings/Job";
 export type { JobStatus } from "./bindings/JobStatus";
 export type { OptionChoice } from "./bindings/OptionChoice";

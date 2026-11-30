@@ -1,9 +1,11 @@
 // The only module that talks to the Rust engine (invoke / events / drag and drop / file dialog).
 import { invoke } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { ConversionError, ConversionRequest, Job, ToolDescriptor } from "./types";
+import type { ConversionError, ConversionRequest, FileInfo, Job, ToolDescriptor } from "./types";
 
 export type * from "./types";
 
@@ -68,6 +70,16 @@ export const defaultOutputDir = () => invoke<string | null>("default_output_dir"
 
 /** Whether `path` is an existing folder. */
 export const folderExists = (path: string) => invoke<boolean>("folder_exists", { path });
+
+/** Size and page count of a file; a field is `null` when it cannot be read. */
+export const fileInfo = (path: string) => invoke<FileInfo>("file_info", { path });
+
+/** Version of the app, as written in its configuration. */
+export const appVersion = (): Promise<string> => getVersion();
+
+/** Sets the window theme; `null` follows the system. */
+export const setWindowTheme = (theme: "light" | "dark" | null): Promise<void> =>
+  getCurrentWindow().setTheme(theme);
 
 /** Opens the file manager with the file selected. */
 export const revealInFolder = (path: string) => invoke<void>("reveal_in_folder", { path });
