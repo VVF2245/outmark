@@ -33,6 +33,13 @@ interface Props {
 /** Where the notices go: a job id, a batch id, or the whole screen. */
 const SCREEN = "screen";
 
+/**
+ * The engine lists jobs by id and a retry gives a new id, so the order shown is remembered.
+ * It is kept for the whole session and not in the component: leaving the screen and coming
+ * back must not move anything. A retry only starts here, so its batch is already known.
+ */
+const order = { batches: [] as readonly string[], inputs: new Map<string, readonly string[]>() };
+
 /** Where the focus goes if the button the user pressed disappears. */
 interface FocusRequest {
   batch?: string;
@@ -70,20 +77,17 @@ export function JobsScreen({ jobs, tools, onReplace }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [notices, setNotices] = useState<Readonly<Record<string, Notice>>>({});
   const focusRequest = useRef<FocusRequest | null>(null);
-  // The engine lists jobs by id and a retry gives a new id: the order shown is remembered.
-  const order = useRef({ batches: [] as readonly string[], inputs: new Map<string, readonly string[]>() });
 
   const groups = groupByBatch(jobs);
-  const memory = order.current;
-  memory.batches = stableOrder(memory.batches, [...groups.keys()]);
+  order.batches = stableOrder(order.batches, [...groups.keys()]);
   const ordered = new Map<string, Job[]>();
   for (const [batch, group] of groups) {
-    const inputs = stableOrder(memory.inputs.get(batch) ?? [], group.map((job) => job.input));
-    memory.inputs.set(batch, inputs);
+    const inputs = stableOrder(order.inputs.get(batch) ?? [], group.map((job) => job.input));
+    order.inputs.set(batch, inputs);
     ordered.set(batch, [...group].sort((a, b) => inputs.indexOf(a.input) - inputs.indexOf(b.input)));
   }
-  for (const batch of memory.inputs.keys()) if (!groups.has(batch)) memory.inputs.delete(batch);
-  const newestFirst = [...memory.batches].reverse();
+  for (const batch of order.inputs.keys()) if (!groups.has(batch)) order.inputs.delete(batch);
+  const newestFirst = [...order.batches].reverse();
 
   const waiting = waitingJobs(jobs);
   const { running, queued } = activeCounts(jobs);
@@ -106,13 +110,15 @@ export function JobsScreen({ jobs, tools, onReplace }: Props) {
   useEffect(() => {
     const request = focusRequest.current;
     if (!request || !root.current) return;
+    if (performance.now() - request.at > FOCUS_REQUEST_MS) {
+      focusRequest.current = null;
+      return;
+    }
     const active = document.activeElement;
     const lost = !active || active === document.body;
     if (!lost) {
       // still on the pressed button: wait for the result; anywhere else: the user moved on
-      if (active !== request.origin || performance.now() - request.at > FOCUS_REQUEST_MS) {
-        focusRequest.current = null;
-      }
+      if (active !== request.origin) focusRequest.current = null;
       return;
     }
     focusRequest.current = null;
