@@ -34,10 +34,11 @@ impl Tool for MdToPdf {
                     key: "paper".to_string(),
                     label: "option.paper".to_string(),
                     help: Some("option.paper.help".to_string()),
+                    group: None,
                     kind: OptionKind::Choice {
                         choices: vec![
-                            OptionChoice { value: "a4".into(), label: "paper.a4".into() },
-                            OptionChoice { value: "letter".into(), label: "paper.letter".into() },
+                            OptionChoice { value: "a4".into(), label: "paper.a4".into(), help: None },
+                            OptionChoice { value: "letter".into(), label: "paper.letter".into(), help: None },
                         ],
                         default: "a4".to_string(),
                     },
@@ -46,13 +47,15 @@ impl Tool for MdToPdf {
                     key: "marginCm".to_string(),
                     label: "option.margin".to_string(),
                     help: Some("option.margin.help".to_string()),
-                    kind: OptionKind::Number { min: 1.0, max: 5.0, default: 2.2, step: 0.1 },
+                    group: None,
+                    kind: OptionKind::Number { min: 1.0, max: 5.0, default: 2.2, step: 0.1, zero_label: None },
                 },
                 OptionSpec {
                     key: "fontSizePt".to_string(),
                     label: "option.fontSize".to_string(),
                     help: Some("option.fontSize.help".to_string()),
-                    kind: OptionKind::Number { min: 8.0, max: 16.0, default: 11.0, step: 0.5 },
+                    group: None,
+                    kind: OptionKind::Number { min: 8.0, max: 16.0, default: 11.0, step: 0.5, zero_label: None },
                 },
             ],
         }
