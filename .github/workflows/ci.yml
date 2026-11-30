@@ -141,6 +141,7 @@ jobs:
           Copy-Item pdfium/win-x64/bin/pdfium.dll $out
           Copy-Item LICENSE, NOTICE, THIRD-PARTY-LICENSES.html $out
           Copy-Item packaging/LEEME-Windows.txt "$out/LEEME.txt"
+          Copy-Item packaging/README-Windows.txt "$out/README.txt"
           New-Item -ItemType Directory "$out/licenses" | Out-Null
           Copy-Item licenses/* "$out/licenses/"
           Copy-Item pdfium/win-x64/LICENSE "$out/licenses/PDFium-LICENSE.txt"
@@ -169,6 +170,7 @@ jobs:
           fi
           cp LICENSE NOTICE THIRD-PARTY-LICENSES.html "$out/"
           cp packaging/LEEME-Mac.txt "$out/LEEME.txt"
+          cp packaging/README-Mac.txt "$out/README.txt"
           cp licenses/* "$out/licenses/"
           cp pdfium/mac-univ/LICENSE "$out/licenses/PDFium-LICENSE.txt"
           cp -R pdfium/mac-univ/licenses "$out/licenses/pdfium-third-party"
