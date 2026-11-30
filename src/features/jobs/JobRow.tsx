@@ -14,8 +14,8 @@ interface Props {
   /** A job that is running or queued comes before this queued one. */
   waiting: boolean;
   notice: Notice | undefined;
-  onCancel: (job: Job, button: HTMLElement) => void;
-  onRetry: (job: Job, button: HTMLElement) => void;
+  onCancel: (job: Job) => void;
+  onRetry: (job: Job) => void;
   onReveal: (job: Job, path: string) => void;
 }
 
@@ -47,7 +47,7 @@ export function JobRow({ job, waiting, notice, onCancel, onRetry, onReveal }: Pr
   const percent = status.state === "running" ? progressPercent(status.progress) : 0;
 
   return (
-    <li className="job-row" data-job-id={job.id} data-batch={job.batch} data-input={job.input}>
+    <li className="job-row" data-batch={job.batch} data-input={job.input}>
       <span className={`dot ${dotClass(job, warnings)}`} aria-hidden="true" />
 
       <div className="job-main">
@@ -82,7 +82,7 @@ export function JobRow({ job, waiting, notice, onCancel, onRetry, onReveal }: Pr
             type="button"
             className="btn-quiet"
             aria-describedby={nameId}
-            onClick={(e) => onCancel(job, e.currentTarget)}
+            onClick={() => onCancel(job)}
           >
             {t("jobs.cancel")}
           </button>
@@ -92,7 +92,7 @@ export function JobRow({ job, waiting, notice, onCancel, onRetry, onReveal }: Pr
             type="button"
             className="btn-quiet"
             aria-describedby={nameId}
-            onClick={(e) => onRetry(job, e.currentTarget)}
+            onClick={() => onRetry(job)}
           >
             {t("jobs.retry")}
           </button>

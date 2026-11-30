@@ -33,18 +33,13 @@ function systemLanguages(): readonly string[] {
 
 /**
  * Sets or removes `data-theme`. "system" removes it, so the media query in app.css decides
- * and keeps following the system live. The system theme is never cached here.
+ * and keeps following the system live. The system theme is never cached here. When the
+ * app opens, public/theme.js has already done this before the first paint.
  */
 function applyPageTheme(theme: ThemePref): void {
   if (theme === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
 }
-
-// Applied when this module loads, which is before React renders anything: the first paint
-// already has the remembered theme. A layout effect alone runs after the first render but
-// still before paint; doing it here as well costs nothing and is the earliest point reachable
-// from inside src/features/settings (an inline script in index.html would be earlier still).
-if (typeof document !== "undefined") applyPageTheme(loadThemePref(browserStore()));
 
 // The native title bar follows the choice. Calls are asynchronous and may fail (no Tauri,
 // a rejected promise, or a synchronous throw), so they go through a runner that never

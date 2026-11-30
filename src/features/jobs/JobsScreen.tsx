@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { errorMessage } from "../../shared/errors";
 import { baseName } from "../../shared/files";
 import { formatTime } from "../../shared/format";
@@ -40,35 +40,33 @@ const SCREEN = "screen";
  */
 const order = { batches: [] as readonly string[], inputs: new Map<string, readonly string[]>() };
 
-/** Where the focus goes if the button the user pressed disappears. */
-interface FocusRequest {
-  batch?: string;
-  jobId?: string;
-  input?: string;
-  /** The button that was pressed. */
-  origin: HTMLElement;
-  at: number;
+/** The button that has the focus and where it is, to find a replacement if it disappears. */
+interface FocusedButton {
+  button: HTMLElement;
+  batch: string | undefined;
+  /** File of the row. A retried job has a new id but the same file. */
+  input: string | undefined;
 }
 
-/** A request older than this is forgotten: what happens later is not the user's action. */
-const FOCUS_REQUEST_MS = 30_000;
-
-interface ActOptions {
-  replacesList?: boolean;
-  focus?: Omit<FocusRequest, "at">;
+function focusedButton(root: HTMLElement | null): FocusedButton | null {
+  const button = document.activeElement;
+  if (!(button instanceof HTMLButtonElement) || !root?.contains(button)) return null;
+  return {
+    button,
+    batch: button.closest<HTMLElement>("section.jobs-batch")?.dataset.batch,
+    input: button.closest<HTMLElement>("li.job-row")?.dataset.input,
+  };
 }
 
-function findTarget(root: HTMLElement, request: FocusRequest): HTMLElement | null {
-  const rows = [...root.querySelectorAll<HTMLElement>("li.job-row")].filter(
-    (row) => row.dataset.batch === request.batch,
+/** Another button of the same row, else one of the batch's band, else the title. */
+function replacementFor({ batch, input }: FocusedButton, root: HTMLElement): HTMLElement | null {
+  const row = [...root.querySelectorAll<HTMLElement>("li.job-row")].find(
+    (r) => input !== undefined && r.dataset.batch === batch && r.dataset.input === input,
   );
-  const row =
-    rows.find((r) => request.jobId !== undefined && r.dataset.jobId === request.jobId) ??
-    rows.find((r) => request.input !== undefined && r.dataset.input === request.input);
   const inRow = row?.querySelector<HTMLElement>("button");
   if (inRow) return inRow;
   const section = [...root.querySelectorAll<HTMLElement>("section.jobs-batch")].find(
-    (s) => s.dataset.batch === request.batch,
+    (s) => s.dataset.batch === batch,
   );
   return section?.querySelector<HTMLElement>(".jobs-band button") ?? root.querySelector<HTMLElement>("h1");
 }
@@ -76,7 +74,6 @@ function findTarget(root: HTMLElement, request: FocusRequest): HTMLElement | nul
 export function JobsScreen({ jobs, tools, onReplace }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [notices, setNotices] = useState<Readonly<Record<string, Notice>>>({});
-  const focusRequest = useRef<FocusRequest | null>(null);
 
   const groups = groupByBatch(jobs);
   order.batches = stableOrder(order.batches, [...groups.keys()]);
@@ -105,25 +102,16 @@ export function JobsScreen({ jobs, tools, onReplace }: Props) {
     });
   }, [jobs]);
 
-  // After the user's own action removed the button they pressed, the focus would fall to the
-  // page. Move it to a sensible place. Never for changes that happen on their own.
-  useEffect(() => {
-    const request = focusRequest.current;
-    if (!request || !root.current) return;
-    if (performance.now() - request.at > FOCUS_REQUEST_MS) {
-      focusRequest.current = null;
-      return;
-    }
+  // Buttons come and go with the state of the jobs (Cancel is gone when a job ends). If the
+  // one with the focus disappears, the focus would fall back to the start of the page: give
+  // it to a button nearby. This only replaces a lost focus, it never takes it from elsewhere.
+  // It is read while rendering because then the page still has the old buttons.
+  const focused = focusedButton(root.current);
+  useLayoutEffect(() => {
+    if (!focused || !root.current || focused.button.isConnected) return;
     const active = document.activeElement;
-    const lost = !active || active === document.body;
-    if (!lost) {
-      // still on the pressed button: wait for the result; anywhere else: the user moved on
-      if (active !== request.origin) focusRequest.current = null;
-      return;
-    }
-    focusRequest.current = null;
-    findTarget(root.current, request)?.focus();
-  }, [jobs]);
+    if (!active || active === document.body) replacementFor(focused, root.current)?.focus();
+  });
 
   const setNotice = (scope: string, notice: Notice | null) =>
     setNotices((current) => {
@@ -136,23 +124,17 @@ export function JobsScreen({ jobs, tools, onReplace }: Props) {
     });
 
   /** Runs an action on the engine. `replacesList` means it answers with the full list. */
-  const act = (scope: string, action: Promise<unknown>, options: ActOptions = {}) => {
+  const act = (scope: string, action: Promise<unknown>, replacesList = false) => {
     setNotice(scope, null);
-    if (options.focus) focusRequest.current = { ...options.focus, at: performance.now() };
     action
       .then((result) => {
-        if (options.replacesList) onReplace(result as Job[]);
+        if (replacesList) onReplace(result as Job[]);
       })
       .catch((reason) => setNotice(scope, { kind: "actionFailed", error: toConversionError(reason) }));
   };
 
-  const cancelOne = (job: Job, button: HTMLElement) =>
-    act(job.id, cancelJob(job.id), { focus: { batch: job.batch, jobId: job.id, input: job.input, origin: button } });
-  const retryOne = (job: Job, button: HTMLElement) =>
-    act(job.id, retryJob(job.id), {
-      replacesList: true,
-      focus: { batch: job.batch, jobId: job.id, input: job.input, origin: button },
-    });
+  const cancelOne = (job: Job) => act(job.id, cancelJob(job.id));
+  const retryOne = (job: Job) => act(job.id, retryJob(job.id), true);
   const reveal = (job: Job, path: string) => {
     setNotice(job.id, null);
     // inside a promise chain, so a synchronous throw is caught too
@@ -160,8 +142,7 @@ export function JobsScreen({ jobs, tools, onReplace }: Props) {
       .then(() => revealInFolder(path))
       .catch(() => setNotice(job.id, { kind: "revealFailed" }));
   };
-  const cancelWholeBatch = (batch: string, button: HTMLElement) =>
-    act(batch, cancelBatch(batch), { focus: { batch, origin: button } });
+  const cancelWholeBatch = (batch: string) => act(batch, cancelBatch(batch));
   const copy = (batch: string, group: Job[]) => {
     const text = reportText(group, t, errorMessage, baseName);
     setNotice(batch, null);
@@ -170,8 +151,7 @@ export function JobsScreen({ jobs, tools, onReplace }: Props) {
       .then(() => setNotice(batch, { kind: "copied" }))
       .catch(() => setNotice(batch, { kind: "copyFailed" }));
   };
-  const clear = (button: HTMLElement) =>
-    act(SCREEN, clearFinished(), { replacesList: true, focus: { origin: button } });
+  const clear = () => act(SCREEN, clearFinished(), true);
 
   const screenNotice = notices[SCREEN];
 
@@ -193,7 +173,7 @@ export function JobsScreen({ jobs, tools, onReplace }: Props) {
             )}
           </span>
           {anyFinished && (
-            <button type="button" className="btn-quiet" onClick={(e) => clear(e.currentTarget)}>
+            <button type="button" className="btn-quiet" onClick={clear}>
               {t("jobs.clearFinished")}
             </button>
           )}
@@ -236,10 +216,10 @@ interface BatchProps {
   summary: BatchSummary;
   notices: Readonly<Record<string, Notice>>;
   waiting: ReadonlySet<string>;
-  onCancelJob: (job: Job, button: HTMLElement) => void;
-  onRetryJob: (job: Job, button: HTMLElement) => void;
+  onCancelJob: (job: Job) => void;
+  onRetryJob: (job: Job) => void;
   onReveal: (job: Job, path: string) => void;
-  onCancelBatch: (batch: string, button: HTMLElement) => void;
+  onCancelBatch: (batch: string) => void;
   onCopy: (batch: string, jobs: Job[]) => void;
 }
 
@@ -289,7 +269,7 @@ function Batch({
               type="button"
               className="btn-quiet"
               aria-describedby={describedBy}
-              onClick={(e) => onCancelBatch(batch, e.currentTarget)}
+              onClick={() => onCancelBatch(batch)}
             >
               {t("batch.cancel")}
             </button>

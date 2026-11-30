@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import { t } from "../../shared/i18n";
 import type { ToolDescriptor } from "../../shared/ipc";
 import { groupByCategory } from "../../shared/tools";
-import { ChevronRightIcon, FileIcon, FileLinesIcon } from "../../shared/ui/icons";
+import { ChevronRightIcon, FileIcon, FileLinesIcon, TextIcon } from "../../shared/ui/icons";
 import { ScreenTitle } from "../../shared/ui/ScreenTitle";
 import "./home.css";
 
@@ -13,8 +13,8 @@ interface Props {
 
 // Icon by output extension; any other output gets the default, so a new tool needs no UI change.
 const ICON_BY_OUTPUT: Record<string, ComponentType<{ size?: number }>> = {
-  md: FileLinesIcon,
-  markdown: FileLinesIcon,
+  md: TextIcon,
+  pdf: FileLinesIcon,
 };
 
 function toolIcon(tool: ToolDescriptor) {

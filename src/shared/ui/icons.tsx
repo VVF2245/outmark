@@ -35,7 +35,7 @@ export const ListIcon = icon(<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4
 export const GearIcon = icon(
   <>
     <circle cx="12" cy="12" r="3" />
-    <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" />
+    <path d="M10.3 5.0L10.5 2.4L13.5 2.4L13.7 5.0L15.7 5.8L17.7 4.2L19.8 6.3L18.2 8.3L19.0 10.3L21.6 10.5L21.6 13.5L19.0 13.7L18.2 15.7L19.8 17.7L17.7 19.8L15.7 18.2L13.7 19.0L13.5 21.6L10.5 21.6L10.3 19.0L8.3 18.2L6.3 19.8L4.2 17.7L5.8 15.7L5.0 13.7L2.4 13.5L2.4 10.5L5.0 10.3L5.8 8.3L4.2 6.3L6.3 4.2L8.3 5.8Z" />
   </>,
 );
 export const LockIcon = icon(
@@ -57,6 +57,8 @@ export const FileLinesIcon = icon(
     <path d="M14 3v5h5M9 13h7M9 17h5" />
   </>,
 );
+/** Text that can be edited: lines and an arrow. */
+export const TextIcon = icon(<path d="M4 6h16M4 12h10M4 18h8M17 14l3 3-3 3" />);
 export const XIcon = icon(<path d="M6 6l12 12M18 6L6 18" />);
 export const WarningIcon = icon(
   <>
@@ -70,5 +72,3 @@ export const ErrorIcon = icon(
     <path d="M12 7.5v5.5M12 16.5h.01" />
   </>,
 );
-export const CheckIcon = icon(<path d="M5 12.5l4.5 4.5L19 7.5" />);
-export const ArrowRightIcon = icon(<path d="M4 12h16M14 6l6 6-6 6" />);
