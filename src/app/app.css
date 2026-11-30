@@ -19,11 +19,6 @@
   --warn: #8a5700;
   --err: #c4162a;
 
-  /* Old names still used by existing components */
-  --border: var(--line);
-  --surface: var(--bg);
-  --danger: var(--err);
-
   /* Fonts: bundled in fonts.css, with system fonts as a fallback. */
   --font-title: "Lora", Georgia, serif;
   --font-ui: "Inter", system-ui, "Segoe UI", sans-serif;
@@ -118,8 +113,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border: 0;
 }
 
-.muted { color: var(--muted); margin: 4px 0; }
-.notice { color: var(--err); }
+.muted { color: var(--muted); }
 .mono { font-family: var(--font-mono); }
 
 /* ---------- App shell ---------- */
@@ -137,7 +131,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   overflow-y: auto;
 }
 
-.screen-body { padding: 0 var(--space-page) var(--space-5); }
+.app-error { margin: 0; padding: var(--space-4) var(--space-page); color: var(--err); overflow-wrap: anywhere; }
 
 .app-header {
   display: flex;
@@ -285,83 +279,3 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 @media (prefers-reduced-motion: no-preference) {
   .header-btn, .tool-row { transition: background-color 0.12s ease; }
 }
-
-/* ---------- Temporary: classes of the existing convert and jobs components ----------
-   Remove each rule when its component is replaced. */
-
-h2 { margin: 24px 0 8px; font-size: 1.15rem; }
-h3 { margin: 16px 0 6px; font-size: 1rem; }
-
-button.primary {
-  margin-top: 16px;
-  padding: 8px 18px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--accent-fg);
-}
-button.link {
-  border: 0;
-  background: none;
-  color: var(--accent);
-  padding: 0 4px;
-}
-
-.dropzone {
-  margin-top: 12px;
-  padding: 28px 16px;
-  border: 2px dashed var(--border);
-  border-radius: 10px;
-  text-align: center;
-  color: var(--muted);
-}
-.dropzone button {
-  margin-top: 10px;
-  padding: 6px 14px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--fg);
-}
-.dropzone.hover { border-color: var(--accent); color: var(--accent); background: var(--surface); }
-
-.files, .jobs { list-style: none; margin: 0; padding: 0; }
-.files li {
-  display: flex;
-  justify-content: space-between;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.options {
-  margin-top: 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-}
-.option { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; }
-.option input[type="number"], .option select { width: 9em; }
-.option-block { padding: 2px 0 6px; }
-.option-block .option { padding-bottom: 2px; }
-.option-help { margin: 0; font-size: 0.87em; color: var(--muted); }
-
-.job {
-  margin-bottom: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-}
-.job-head { display: flex; gap: 8px; align-items: baseline; }
-.job-name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.job-state { color: var(--muted); }
-.job-succeeded .job-state { color: var(--ok); }
-.job-failed .job-state, .job-error { color: var(--danger); }
-.job progress { width: 100%; margin-top: 6px; }
-.job-output { margin: 6px 0 0; word-break: break-all; }
-.job-warnings { margin-top: 6px; color: var(--muted); }
-
-.jobs-head { display: flex; justify-content: space-between; align-items: baseline; }
-.batch { margin-bottom: 16px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
-.batch-head { display: flex; gap: 12px; align-items: baseline; }
-.batch progress { width: 100%; }

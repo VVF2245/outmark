@@ -3,7 +3,6 @@
 // Plurals: `key.one` and `key.other`, read with `tn` (the count is always `{n}`).
 export const es: Record<string, string> = {
   "app.title": "OutMark",
-  "app.tagline": "Tus PDFs nunca salen de este equipo.",
   "app.local": "Todo se procesa en este equipo",
 
   "nav.back": "Volver",
@@ -105,14 +104,10 @@ export const es: Record<string, string> = {
   "jobs.clearFinished": "Quitar terminados",
   "jobs.actionFailed": "No se pudo completar la acción",
 
-  "batch.title": "Lote {n}",
-  "batch.progress": "{done} de {total}",
-  "batch.finished": "Terminado",
   "batch.cancel": "Cancelar lote",
   "batch.copy": "Copiar informe",
   "batch.copied": "Informe copiado al portapapeles.",
   "batch.copyFailed": "No se pudo copiar el informe",
-  "batch.summary": "{succeeded} bien · {withWarnings} con avisos · {failed} con error · {cancelled} cancelados",
   "batch.files.one": "{n} fichero",
   "batch.files.other": "{n} ficheros",
   "batch.converting": "Convirtiendo {done} de {total}",
@@ -133,7 +128,6 @@ export const es: Record<string, string> = {
   "output.revealFailed": "No se pudo mostrar el fichero (¿se ha movido o borrado?)",
   "output.pickFailed": "No se pudo abrir el selector de carpetas",
   "output.nextToOriginal": "No se ha encontrado la carpeta Descargas: cada fichero se guardará junto a su original.",
-  "jobs.warnings": "Avisos",
 
   "settings.title": "Configuración",
   "settings.subtitle": "Se guarda en este equipo y se aplica al momento.",

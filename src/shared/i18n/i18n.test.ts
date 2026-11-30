@@ -54,8 +54,8 @@ test("the removed combined help keys are gone", () => {
 test("t replaces placeholders, keeps unknown ones and returns unknown keys", () => {
   setLanguage("es");
   try {
-    assert.equal(t("batch.title", { n: 3 }), "Lote 3");
-    assert.equal(t("batch.progress", { done: 1 }), "1 de {total}");
+    assert.equal(t("nav.active", { n: 3 }), "3 en cola o en marcha");
+    assert.equal(t("batch.converting", { done: 1 }), "Convirtiendo 1 de {total}");
     assert.equal(t("no.such.key"), "no.such.key");
   } finally {
     setLanguage("es");

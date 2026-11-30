@@ -2,7 +2,6 @@
 // (i18n.test.ts checks it).
 export const en: Record<string, string> = {
   "app.title": "OutMark",
-  "app.tagline": "Your PDFs never leave this computer.",
   "app.local": "Everything runs on this computer",
 
   "nav.back": "Back",
@@ -104,14 +103,10 @@ export const en: Record<string, string> = {
   "jobs.clearFinished": "Remove finished",
   "jobs.actionFailed": "Could not complete the action",
 
-  "batch.title": "Batch {n}",
-  "batch.progress": "{done} of {total}",
-  "batch.finished": "Finished",
   "batch.cancel": "Cancel batch",
   "batch.copy": "Copy report",
   "batch.copied": "Report copied to the clipboard.",
   "batch.copyFailed": "Could not copy the report",
-  "batch.summary": "{succeeded} OK · {withWarnings} with warnings · {failed} failed · {cancelled} cancelled",
   "batch.files.one": "{n} file",
   "batch.files.other": "{n} files",
   "batch.converting": "Converting {done} of {total}",
@@ -132,7 +127,6 @@ export const en: Record<string, string> = {
   "output.revealFailed": "Could not show the file (was it moved or deleted?)",
   "output.pickFailed": "Could not open the folder picker",
   "output.nextToOriginal": "The Downloads folder was not found: each file will be saved next to its original.",
-  "jobs.warnings": "Warnings",
 
   "settings.title": "Settings",
   "settings.subtitle": "Saved on this computer and applied right away.",
