@@ -23,7 +23,7 @@
   --surface: var(--bg);
   --danger: var(--err);
 
-  /* Fonts. No font files are bundled yet, so the fallbacks do the work. */
+  /* Fonts: bundled in fonts.css, with system fonts as a fallback. */
   --font-title: "Lora", Georgia, serif;
   --font-ui: "Inter", system-ui, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", Consolas, Menlo, monospace;

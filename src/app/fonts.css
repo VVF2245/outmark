@@ -1,0 +1,28 @@
+/* Fonts shipped inside the app (nothing is loaded from the network). Unmodified files from
+   the official repositories, under the SIL Open Font License 1.1 (texts in /licenses):
+   Inter v4.1 (rsms/inter), Lora v3.021 (cyrealtype/Lora-Cyrillic) and
+   JetBrains Mono v2.304 (JetBrains/JetBrainsMono). */
+
+@font-face {
+  font-family: "Inter";
+  src: url("../assets/fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Lora";
+  src: url("../assets/fonts/LoraVariable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../assets/fonts/JetBrainsMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

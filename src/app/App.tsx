@@ -9,6 +9,7 @@ import { back, canGoBack, current, initialHistory, open, type Screen } from "../
 import { ScreenTitle } from "../shared/ui/ScreenTitle";
 import { AppFooter } from "./AppFooter";
 import { AppHeader } from "./AppHeader";
+import "./fonts.css";
 import "./app.css";
 
 export default function App() {
