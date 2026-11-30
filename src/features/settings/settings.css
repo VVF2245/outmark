@@ -1,8 +1,9 @@
 /* ---------- Settings screen ---------- */
 
-.set-page { padding: 0 var(--space-page) var(--space-5); }
+.set-page { padding-bottom: var(--space-5); }
 
-.set-section { padding: 18px 0; border-bottom: 1px solid var(--line); }
+/* the padding is inside, so the lines go from side to side */
+.set-section { padding: 18px var(--space-page); border-bottom: 1px solid var(--line); }
 .set-section:last-child { border-bottom: 0; }
 
 .set-heading {
