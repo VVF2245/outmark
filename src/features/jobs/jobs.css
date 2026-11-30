@@ -1,0 +1,126 @@
+/* Jobs screen. Full width, flat: grey band per batch, one row per file. */
+
+.jobs-title-extra { display: flex; align-items: center; gap: var(--space-4); }
+.jobs-counts { display: inline-flex; gap: var(--space-3); color: var(--muted); }
+.jobs-count { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+.jobs-empty { margin: 0; padding: var(--space-4) var(--space-page); color: var(--muted); }
+
+/* Messages about what the user just did. Empty ones take no room. */
+.jobs-notice, .job-notice { margin: 0; font-size: var(--text-sm); }
+.jobs-notice:empty, .job-notice:empty { display: none; }
+.jobs-notice { padding: 6px var(--space-page); }
+.job-notice { padding: 0 0 8px; }
+.jobs-notice-err, .job-notice-err { color: var(--err); }
+
+/* ---------- Batch ---------- */
+
+.jobs-batch { margin: 0; }
+.jobs-batch + .jobs-batch { margin-top: var(--space-4); }
+
+.jobs-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px var(--space-4);
+  min-height: 38px;
+  padding: 4px var(--space-page);
+  background: var(--band);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.jobs-band-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); min-width: 0; }
+.jobs-batch-name { margin: 0; font-size: var(--text-base); font-weight: 700; overflow-wrap: anywhere; }
+.jobs-batch-meta { color: var(--muted); }
+.jobs-band-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px var(--space-3); }
+.jobs-converting { color: var(--muted); white-space: nowrap; }
+
+/* Thin progress bar (native element: Chromium and WebKit use the same pseudo-elements). */
+.jobs-bar {
+  flex: none;
+  width: 140px;
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--line-strong);
+  color: var(--accent);
+  overflow: hidden;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.jobs-bar::-webkit-progress-bar { background: var(--line-strong); border-radius: 2px; }
+.jobs-bar::-webkit-progress-value { background: var(--accent); border-radius: 2px; }
+.jobs-bar::-moz-progress-bar { background: var(--accent); border-radius: 2px; }
+
+/* ---------- Rows ---------- */
+
+/* The rows share the columns of the list, so the states and buttons line up. */
+.jobs-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  column-gap: var(--space-3);
+  margin: 0;
+  padding: 0 var(--space-page);
+  list-style: none;
+}
+
+.job-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(38px, auto) auto;
+  column-gap: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+@supports (grid-template-columns: subgrid) {
+  .job-row { grid-template-columns: subgrid; }
+}
+.job-row > * { align-self: center; }
+
+.job-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  min-width: 0;
+  padding: 7px 0;
+}
+.job-file { font-weight: 500; overflow-wrap: anywhere; user-select: text; }
+.job-path {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.job-hint { color: var(--muted); }
+
+.job-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 7.5rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.job-percent { min-width: 3.2em; font-variant-numeric: tabular-nums; }
+
+.job-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+
+/* Under the row: everything the report says, always open. */
+.job-under { grid-column: 2 / -1; min-width: 0; }
+.job-notes { display: grid; gap: 4px; margin: 0; padding: 0 0 8px; list-style: none; }
+.job-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.job-note > svg { flex: none; margin-top: 2px; }
+.job-warn > svg { color: var(--warn); }
+.job-info { color: var(--muted); }
+.job-error-note { color: var(--err); }
+.job-out-line { align-items: center; justify-content: space-between; }
