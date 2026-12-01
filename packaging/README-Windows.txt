@@ -63,8 +63,8 @@ there.
 IF SOMETHING GOES WRONG
 -----------------------
 
-- "The document has no extractable text": it is a scanned PDF or a photo.
-  OutMark cannot yet read text inside images.
+- "The document has no text that can be extracted": it is a scanned PDF
+  or a photo. OutMark cannot yet read text inside images.
 
 - The result is not perfect: a PDF does not store its structure well, so
   the conversion is approximate. The warnings of each file are shown
