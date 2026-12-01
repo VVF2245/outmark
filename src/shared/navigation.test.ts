@@ -1,51 +1,64 @@
 // Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_HISTORY, back, canGoBack, current, initialHistory, open } from "./navigation.ts";
+import { backTarget, initialNavigation, open, type Navigation, type Screen } from "./navigation.ts";
 
-test("starts at home and cannot go back", () => {
-  assert.deepEqual(current(initialHistory), { name: "home" });
-  assert.equal(canGoBack(initialHistory), false);
-  assert.equal(back(initialHistory), initialHistory);
+const home: Screen = { name: "home" };
+const jobs: Screen = { name: "jobs" };
+const settings: Screen = { name: "settings" };
+const toolA: Screen = { name: "tool", id: "a" };
+const toolB: Screen = { name: "tool", id: "b" };
+
+/** Opens the screens in order, from the start of the app. */
+function visit(...screens: Screen[]): Navigation {
+  return screens.reduce(open, initialNavigation);
+}
+
+test("starts at home, with nothing to go back to", () => {
+  assert.deepEqual(initialNavigation.screen, home);
+  assert.equal(backTarget(initialNavigation), null);
 });
 
-test("opening the current screen changes nothing", () => {
-  const h = open(initialHistory, { name: "tool", id: "a" });
-  assert.equal(open(h, { name: "tool", id: "a" }), h);
-  assert.equal(open(initialHistory, { name: "home" }), initialHistory);
+test("opening a screen shows it", () => {
+  for (const screen of [home, toolA, jobs, settings]) {
+    assert.deepEqual(visit(toolB, screen).screen, screen);
+  }
 });
 
-test("a different tool is a different screen", () => {
-  const h = open(open(initialHistory, { name: "tool", id: "a" }), { name: "tool", id: "b" });
-  assert.deepEqual(current(h), { name: "tool", id: "b" });
-  assert.deepEqual(current(back(h)), { name: "tool", id: "a" });
+test("a tool has no back button", () => {
+  assert.equal(backTarget(visit(toolA)), null);
+  assert.equal(backTarget(visit(toolA, jobs, toolA)), null);
 });
 
-test("back from settings returns to the tool", () => {
-  const h = open(open(initialHistory, { name: "tool", id: "a" }), { name: "settings" });
-  assert.equal(canGoBack(h), true);
-  assert.deepEqual(current(back(h)), { name: "tool", id: "a" });
-  assert.deepEqual(current(back(back(h))), { name: "home" });
+test("jobs and settings go back to the tool", () => {
+  assert.deepEqual(backTarget(visit(toolA, jobs)), toolA);
+  assert.deepEqual(backTarget(visit(toolA, settings)), toolA);
 });
 
-test("opening home clears the history", () => {
-  const h = open(open(initialHistory, { name: "jobs" }), { name: "settings" });
-  const home = open(h, { name: "home" });
-  assert.deepEqual(current(home), { name: "home" });
-  assert.equal(canGoBack(home), false);
+test("jobs and settings are never back targets", () => {
+  assert.deepEqual(backTarget(visit(toolA, jobs, settings)), toolA);
+  assert.deepEqual(backTarget(visit(toolA, settings, jobs)), toolA);
+  assert.equal(backTarget(visit(jobs, settings)), null);
+  assert.equal(backTarget(visit(settings, jobs)), null);
 });
 
-test("does not mutate the previous history", () => {
-  const before = open(initialHistory, { name: "jobs" });
-  const snapshot = [...before];
-  open(before, { name: "settings" });
-  back(before);
-  assert.deepEqual([...before], snapshot);
+test("the tool is kept however many times the user switches between jobs and settings", () => {
+  const switches = Array.from({ length: 60 }, (_, i) => (i % 2 === 0 ? jobs : settings));
+  assert.deepEqual(backTarget(visit(toolA, ...switches)), toolA);
 });
 
-test("history stays bounded and keeps the newest screens", () => {
-  let h = initialHistory;
-  for (let i = 0; i < MAX_HISTORY * 3; i++) h = open(h, { name: "tool", id: `t${i}` });
-  assert.equal(h.length, MAX_HISTORY);
-  assert.deepEqual(current(h), { name: "tool", id: `t${MAX_HISTORY * 3 - 1}` });
+test("goes back to the last tool opened", () => {
+  assert.deepEqual(backTarget(visit(toolA, toolB, settings)), toolB);
+});
+
+test("home forgets the tool", () => {
+  assert.equal(backTarget(visit(toolA, home, settings)), null);
+});
+
+test("does not change the previous state", () => {
+  const before = visit(toolA, jobs);
+  const snapshot = structuredClone(before);
+  open(before, settings);
+  open(before, home);
+  assert.deepEqual(before, snapshot);
 });

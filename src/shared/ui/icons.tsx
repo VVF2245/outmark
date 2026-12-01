@@ -31,6 +31,7 @@ function icon(paths: ReactNode) {
 export const ChevronLeftIcon = icon(<path d="M15 5l-7 7 7 7" />);
 export const ChevronRightIcon = icon(<path d="M9 5l7 7-7 7" />);
 export const ChevronDownIcon = icon(<path d="M5 9l7 7 7-7" />);
+export const HomeIcon = icon(<path d="M4 11l8-7 8 7M6 9.5V20h4.5v-5.5h3V20H18V9.5" />);
 export const ListIcon = icon(<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />);
 export const GearIcon = icon(
   <>

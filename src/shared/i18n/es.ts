@@ -5,7 +5,7 @@ export const es: Record<string, string> = {
   "app.title": "OutMark",
   "app.local": "Todo se procesa en este equipo",
 
-  "nav.back": "Volver",
+  "nav.back": "Volver a {tool}",
   "nav.home": "Inicio",
   "nav.jobs": "Trabajos",
   "nav.settings": "Configuración",
@@ -15,7 +15,6 @@ export const es: Record<string, string> = {
   "nav.warnings.one": "{n} con avisos",
   "nav.warnings.other": "{n} con avisos",
 
-  "home.title": "Inicio",
   "home.subtitle": "Elige una herramienta.",
   "category.convert": "Convertir",
 

@@ -3,6 +3,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 interface Props {
   title: string;
   subtitle?: string;
+  /** Optional picture before the title. */
+  icon?: ReactNode;
   /** Optional content aligned to the right of the title. */
   children?: ReactNode;
 }
@@ -15,7 +17,7 @@ let appStarting = true;
  * Title of a screen. The `h1` takes the focus when a screen opens after the first one, so
  * keyboard and screen reader users land on it. Screens are mounted fresh on navigation.
  */
-export function ScreenTitle({ title, subtitle, children }: Props) {
+export function ScreenTitle({ title, subtitle, icon, children }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -30,6 +32,7 @@ export function ScreenTitle({ title, subtitle, children }: Props) {
 
   return (
     <div className="screen-title">
+      {icon}
       <div className="screen-title-text">
         <h1 ref={heading} tabIndex={-1}>
           {title}

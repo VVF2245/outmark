@@ -1,7 +1,6 @@
 import type { Screen } from "../shared/navigation";
 import { t } from "../shared/i18n";
-import { AppIcon } from "../shared/ui/AppIcon";
-import { ChevronLeftIcon, GearIcon, ListIcon } from "../shared/ui/icons";
+import { ChevronLeftIcon, GearIcon, HomeIcon, ListIcon } from "../shared/ui/icons";
 
 export interface HeaderAlert {
   kind: "error" | "warning";
@@ -11,53 +10,42 @@ export interface HeaderAlert {
 
 interface Props {
   screen: Screen;
-  /** Translated name of the tool, shown after the app name on a tool screen. */
-  title: string;
-  canGoBack: boolean;
+  /** Tool that back opens, with its name already translated, or null to leave the button out. */
+  backTo: { id: string; name: string } | null;
   activeJobs: number;
   alerts: HeaderAlert[];
-  onBack: () => void;
   onNavigate: (screen: Screen) => void;
 }
 
-function screenName(screen: Screen, title: string): string | null {
-  switch (screen.name) {
-    case "home":
-      return null;
-    case "tool":
-      return title;
-    case "jobs":
-      return t("nav.jobs");
-    case "settings":
-      return t("nav.settings");
-  }
-}
-
-/** Top bar: back, app name (goes home), current screen, and the jobs and settings buttons. */
-export function AppHeader({ screen, title, canGoBack, activeJobs, alerts, onBack, onNavigate }: Props) {
-  const name = screenName(screen, title);
+/**
+ * Top bar, only for moving around: home, back to the tool, jobs and settings. The window
+ * shows the app name and each screen shows its own title, so the bar repeats neither.
+ */
+export function AppHeader({ screen, backTo, activeJobs, alerts, onNavigate }: Props) {
   const page = (active: boolean) => (active ? ("page" as const) : undefined);
 
   return (
     <header className="app-header">
       <div className="header-left">
-        <button type="button" className="header-btn icon-only" onClick={onBack} disabled={!canGoBack} aria-label={t("nav.back")}>
-          <ChevronLeftIcon />
-        </button>
         <button
           type="button"
-          className="header-btn brand"
+          className="header-btn"
           onClick={() => onNavigate({ name: "home" })}
           aria-current={page(screen.name === "home")}
-          title={t("nav.home")}
         >
-          <AppIcon size={20} />
-          <span className="brand-name">{t("app.title")}</span>
+          <HomeIcon />
+          <span>{t("nav.home")}</span>
         </button>
-        {name !== null && (
-          <span className="crumb">
-            <span aria-hidden="true">/</span> <span className="crumb-name">{name}</span>
-          </span>
+        {backTo !== null && (
+          <button
+            type="button"
+            className="header-btn header-back"
+            onClick={() => onNavigate({ name: "tool", id: backTo.id })}
+            aria-label={t("nav.back", { tool: backTo.name })}
+          >
+            <ChevronLeftIcon />
+            <span className="header-back-name">{backTo.name}</span>
+          </button>
         )}
       </div>
       <div className="header-right">

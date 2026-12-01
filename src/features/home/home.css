@@ -1,3 +1,8 @@
+/* The logo has its place here, so the title is larger than on the other screens. */
+.home .screen-title { align-items: center; padding-block: 18px; }
+.home .screen-title h1 { font-size: var(--text-hero); line-height: 1.15; }
+.home-logo { flex: none; }
+
 .home-group { margin: 0; }
 
 .home-band {

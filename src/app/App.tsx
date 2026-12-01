@@ -17,7 +17,7 @@ import {
   type ConversionError,
   type ToolDescriptor,
 } from "../shared/ipc";
-import { back, canGoBack, current, initialHistory, open, type Screen } from "../shared/navigation";
+import { backTarget, initialNavigation, open, type Screen } from "../shared/navigation";
 import { AppFooter } from "./AppFooter";
 import { AppHeader, type HeaderAlert } from "./AppHeader";
 import "./fonts.css";
@@ -25,11 +25,16 @@ import "./app.css";
 
 const NOTHING_SEEN: ReadonlySet<string> = new Set();
 
+/** Tool shown by a screen, if it is a tool screen and the tool is in the list. */
+function findTool(screen: Screen | null, tools: ToolDescriptor[]): ToolDescriptor | undefined {
+  return screen?.name === "tool" ? tools.find((tool) => tool.id === screen.id) : undefined;
+}
+
 export default function App() {
   // First of all: it sets the language that every `t()` of this render uses.
   const preferences = usePreferences();
   const [tools, setTools] = useState<ToolDescriptor[]>([]);
-  const [history, setHistory] = useState(initialHistory);
+  const [navigation, setNavigation] = useState(initialNavigation);
   // kept as data and translated while rendering, so it follows the language
   const [loadError, setLoadError] = useState<ConversionError | null>(null);
   const [version, setVersion] = useState<string | null>(null);
@@ -55,10 +60,9 @@ export default function App() {
       });
   }, []);
 
-  const navigate = useCallback((screen: Screen) => setHistory((h) => open(h, screen)), []);
-  const goBack = useCallback(() => setHistory((h) => back(h)), []);
+  const navigate = useCallback((screen: Screen) => setNavigation((now) => open(now, screen)), []);
 
-  const screen = current(history);
+  const { screen } = navigation;
   const onJobs = screen.name === "jobs";
 
   // What ends while the Jobs screen is open is seen too.
@@ -66,7 +70,8 @@ export default function App() {
     if (onJobs) setSeen((before) => markSeen(jobs, before));
   }, [onJobs, jobs]);
 
-  const tool = screen.name === "tool" ? tools.find((candidate) => candidate.id === screen.id) : undefined;
+  const tool = findTool(screen, tools);
+  const backTool = findTool(backTarget(navigation), tools);
   const active = activeCounts(jobs);
   // On the Jobs screen everything is in view, even before the effect above has run.
   const unseen = onJobs ? { failed: 0, warnings: 0 } : unseenAlerts(jobs, seen);
@@ -78,11 +83,9 @@ export default function App() {
     <div className="app-shell">
       <AppHeader
         screen={screen}
-        title={tool ? t(tool.name) : ""}
-        canGoBack={canGoBack(history)}
+        backTo={backTool ? { id: backTool.id, name: t(backTool.name) } : null}
         activeJobs={active.running + active.queued}
         alerts={alerts}
-        onBack={goBack}
         onNavigate={navigate}
       />
       {/* The key makes each screen start at the top instead of keeping the scroll of the last one. */}

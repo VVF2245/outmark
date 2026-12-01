@@ -30,6 +30,7 @@
   --text-base: 13.5px;
   --text-md: 14px;
   --text-title: 20px;
+  --text-hero: 28px; /* app name on the home screen */
 
   /* Spacing and radii */
   --space-1: 4px;
@@ -148,6 +149,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .header-btn {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   height: 30px;
@@ -158,12 +160,16 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   color: var(--fg);
 }
 .header-btn.icon-only { width: 30px; padding: 0; justify-content: center; }
-.header-btn:hover:not(:disabled) { background: var(--hover); }
-.header-btn[aria-current="page"]:not(.brand) { background: var(--hover); }
-.brand-name { font-weight: 700; font-size: var(--text-md); }
+.header-btn:hover { background: var(--hover); }
+.header-btn[aria-current="page"] { background: var(--hover); }
+.header-back { flex: 0 1 auto; min-width: 0; color: var(--muted); }
+.header-back svg { flex: none; }
+.header-back-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.crumb { display: inline-flex; gap: 6px; color: var(--muted); min-width: 0; }
-.crumb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* High contrast drops backgrounds: the current screen gets a border, in another colour than the focus. */
+@media (forced-colors: active) {
+  .header-btn[aria-current="page"] { border: 2px solid ButtonText; }
+}
 
 .count {
   min-width: 18px;
@@ -228,7 +234,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   padding: 16px var(--space-page) 14px;
   border-bottom: 1px solid var(--line);
 }
-.screen-title-text { min-width: 0; }
+.screen-title-text { flex: 1 1 auto; min-width: 0; }
 .screen-title h1 {
   margin: 0;
   font-family: var(--font-title);

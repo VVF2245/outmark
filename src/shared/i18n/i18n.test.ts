@@ -67,10 +67,10 @@ test("setLanguage switches the dictionary and currentLanguage reports it", () =>
   try {
     setLanguage("en");
     assert.equal(currentLanguage(), "en");
-    assert.equal(t("nav.back"), "Back");
+    assert.equal(t("nav.home"), "Home");
     setLanguage("es");
     assert.equal(currentLanguage(), "es");
-    assert.equal(t("nav.back"), "Volver");
+    assert.equal(t("nav.home"), "Inicio");
   } finally {
     setLanguage(before);
   }
