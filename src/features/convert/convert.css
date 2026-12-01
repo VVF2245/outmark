@@ -208,7 +208,8 @@ fieldset.conv-group { margin: 0; padding: 0; border: 0; }
   background: var(--bg);
 }
 .conv-group-row .conv-box { flex: 1 1 100px; }
-.conv-box:focus-within { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+/* An outline over the border: high contrast would drop a shadow and change the border colour. */
+.conv-box:focus-within { outline: 2px solid var(--focus); outline-offset: -1px; }
 .conv-box-label { flex: none; color: var(--muted); }
 .conv-input {
   flex: 1 1 auto;
