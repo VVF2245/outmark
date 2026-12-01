@@ -4,4 +4,8 @@ export type OptionChoice = { value: string,
 /**
  * Label identifier the UI translates.
  */
-label: string, };
+label: string, 
+/**
+ * Translation key of a short explanation of this choice.
+ */
+help: string | null, };

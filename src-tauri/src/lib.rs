@@ -5,7 +5,7 @@ mod reveal;
 
 use std::sync::Arc;
 
-use outmark_core::{ConversionError, ConversionRequest, Job, ToolDescriptor};
+use outmark_core::{ConversionError, ConversionRequest, FileInfo, Job, ToolDescriptor};
 use outmark_tools::{Registry, ToolsConfig};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -80,6 +80,13 @@ fn folder_exists(path: String) -> bool {
     std::path::Path::new(&path).is_dir()
 }
 
+/// Size and page count of an input file; what cannot be read is `None`. `async` runs it on
+/// a worker thread: a sync command would block the main thread while PDFium is busy.
+#[tauri::command(async)]
+fn file_info(config: State<'_, ToolsConfig>, path: String) -> FileInfo {
+    outmark_tools::file_info(std::path::Path::new(&path), &config)
+}
+
 /// Where the tools look for the PDFium library: the packaged resource folder of the app
 /// first, then the usual places next to the executable (see `ToolsConfig::new`).
 fn tools_config(app: &AppHandle) -> ToolsConfig {
@@ -104,7 +111,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let sink = Arc::new(TauriSink(app.handle().clone()));
-            app.manage(JobManager::new(Registry::new(&tools_config(app.handle())), sink));
+            let config = tools_config(app.handle());
+            app.manage(JobManager::new(Registry::new(&config), sink));
+            app.manage(config);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -117,7 +126,8 @@ pub fn run() {
             clear_finished,
             default_output_dir,
             reveal_in_folder,
-            folder_exists
+            folder_exists,
+            file_info
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

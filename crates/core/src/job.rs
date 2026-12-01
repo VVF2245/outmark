@@ -37,6 +37,9 @@ pub struct Job {
     pub input: String,
     /// Jobs created by one request share a batch id.
     pub batch: String,
+    /// When the batch was created, in milliseconds since the Unix epoch. Shared by its jobs.
+    #[ts(type = "number")]
+    pub created_at: u64,
     pub status: JobStatus,
 }
 

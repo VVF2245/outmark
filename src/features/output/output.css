@@ -1,0 +1,27 @@
+.output-field { min-width: 0; }
+.output-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+
+.output-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 460px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 3px 4px 3px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+.output-box > svg { flex: none; color: var(--muted); }
+/* a long path is cut on screen; the tooltip has it in full */
+.output-path {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+.output-notice { margin: 6px 0 0; color: var(--err); overflow-wrap: anywhere; }

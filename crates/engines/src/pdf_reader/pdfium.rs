@@ -139,19 +139,34 @@ fn map_error(error: PdfiumError, source: &PdfSource<'_>) -> ConversionError {
     }
 }
 
+/// Held while a document is opened. `pdfium-render` locks each call on its own, but a failed
+/// open needs two: the open, and then the question of why it failed. Without this lock
+/// another thread could open its document in between, and a damaged PDF could be reported
+/// with the error of the other one (for example, as encrypted).
+static OPENING: Mutex<()> = Mutex::new(());
+
 /// Opens `source` and runs `f` on the document. The document is closed afterwards.
+/// Several threads may call this at once: only the opening is exclusive, not `f`.
 pub fn with_document<T>(
     location: &PdfiumLocation,
     source: PdfSource<'_>,
     f: impl FnOnce(&PdfDocument<'_>) -> Result<T, ConversionError>,
 ) -> Result<T, ConversionError> {
     let pdfium = engine(location)?;
-    let document = match source {
-        PdfSource::Path(path) => pdfium.load_pdf_from_file(path, None),
-        PdfSource::Bytes(bytes) => pdfium.load_pdf_from_byte_slice(bytes, None),
-    }
-    .map_err(|e| map_error(e, &source))?;
+    let opened = {
+        let _opening = OPENING.lock().unwrap_or_else(|e| e.into_inner());
+        match source {
+            PdfSource::Path(path) => pdfium.load_pdf_from_file(path, None),
+            PdfSource::Bytes(bytes) => pdfium.load_pdf_from_byte_slice(bytes, None),
+        }
+    };
+    let document = opened.map_err(|e| map_error(e, &source))?;
     f(&document)
+}
+
+/// Number of pages of the PDF at `path`, without reading any page.
+pub fn page_count(location: &PdfiumLocation, path: &Path) -> Result<u32, ConversionError> {
+    with_document(location, PdfSource::Path(path), |document| Ok(document.pages().len().max(0) as u32))
 }
 
 #[cfg(test)]
@@ -174,6 +189,44 @@ mod tests {
             Err(ConversionError::Io { message }) => assert!(message.contains("no-such-file.pdf"), "{message}"),
             other => panic!("expected Io, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn page_count_of_a_fixture_and_of_a_missing_file() {
+        let Some(location) = test_support::pdfium() else { return };
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/pdf/slides.pdf");
+        assert!(page_count(&location, &fixture).unwrap() > 1);
+        assert!(matches!(
+            page_count(&location, Path::new("no-such-file.pdf")),
+            Err(ConversionError::Io { .. })
+        ));
+    }
+
+    #[test]
+    fn threads_opening_documents_get_their_own_result() {
+        let Some(location) = test_support::pdfium() else { return };
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/pdf/slides.pdf");
+        std::thread::scope(|scope| {
+            for _ in 0..2 {
+                scope.spawn(|| {
+                    for _ in 0..200 {
+                        let result = with_document(&location, PdfSource::Bytes(b"not a pdf"), |_| Ok(()));
+                        assert_eq!(result, Err(ConversionError::Corrupt));
+                    }
+                });
+                scope.spawn(|| {
+                    for _ in 0..200 {
+                        let result = page_count(&location, Path::new("no-such-file.pdf"));
+                        assert!(matches!(result, Err(ConversionError::Io { .. })), "{result:?}");
+                    }
+                });
+                scope.spawn(|| {
+                    for _ in 0..200 {
+                        assert!(page_count(&location, &fixture).unwrap() > 1);
+                    }
+                });
+            }
+        });
     }
 
     #[test]

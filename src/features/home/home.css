@@ -1,0 +1,73 @@
+/* The logo has its place here, so the title is larger than on the other screens. */
+.home .screen-title { align-items: center; padding-block: 18px; }
+.home .screen-title h1 { font-size: var(--text-hero); line-height: 1.15; }
+.home-logo { flex: none; }
+
+.home-group { margin: 0; }
+
+.home-band {
+  margin: 0;
+  padding: 7px var(--space-page);
+  background: var(--band);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.tool-rows { list-style: none; margin: 0; padding: 0; }
+.tool-rows li { border-bottom: 1px solid var(--line); }
+
+.tool-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px var(--space-page);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  font: inherit;
+}
+.tool-row:hover { background: var(--hover); }
+/* An outline, not a border: in high contrast a transparent border is always visible. */
+.tool-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--band); }
+
+.tool-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.tool-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
+.tool-name { font-weight: 700; font-size: var(--text-md); }
+.tool-desc { color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+
+.tool-formats {
+  flex: 0 1 auto;
+  max-width: 40%;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.tool-chevron { flex: none; color: var(--muted); }
+
+@media (max-width: 800px) {
+  .tool-formats { max-width: 30%; }
+}

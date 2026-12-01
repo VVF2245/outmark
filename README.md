@@ -26,9 +26,9 @@ Get the latest version from the [**Releases page**](https://github.com/VVF2245/o
 | **Windows** (64-bit) | `OutMark-<version>-windows-x64.zip` |
 | **macOS** (Apple Silicon and Intel) | `OutMark-<version>-macos-universal.zip` |
 
-Unzip it and follow `LEEME.txt`. There is nothing to install. The builds are not signed with a paid certificate, so your system shows a security warning the first time, and the guide explains how to continue.
+Unzip it and follow the guide inside: `LEEME.txt` in Spanish or, in versions after 0.1.0, also `README.txt` in English. There is nothing to install. The builds are not signed with a paid certificate, so your system shows a security warning the first time, and the guide explains how to continue.
 
-The interface is in Spanish for now. You can also [build it from source](#development).
+Version 0.1.0 is in Spanish. Later versions are in Spanish and English: they start in your system language, and you can change it in the settings. You can also [build it from source](#development).
 
 ## Features
 
@@ -51,11 +51,15 @@ Choose the paper size, margins and font size, and get a PDF with the same typogr
 ### Built for batches
 
 - Convert many files at once in a single queue
-- See the progress of each file and of the whole batch
+- See the progress of each file and of the whole batch, and every warning and error, on one screen
 - Cancel a file or a batch, and retry the ones that failed
 - Copy a plain-text report of what happened
 - Choose the destination folder, and jump to any result from the app
 - Existing files are never overwritten
+
+### Yours to set up
+
+Pick a tool on the home screen. Your files and options stay there while you move around the app. The settings have the language (Spanish or English), the theme (light, dark or the system's) and the output folder.
 
 ### Honest about its limits
 
@@ -89,10 +93,12 @@ crates/core      domain: document model, Tool contract, errors, jobs (depends on
 crates/engines   adapters: Markdown reader and writer, PDF reader (PDFium), PDF writer (Typst)
 crates/tools     use cases (md_to_pdf, pdf_to_md) and the tool registry
 src-tauri        desktop shell: Tauri commands, job queue, wiring
-src              React interface, drawn from the tool descriptors
+src              React interface, drawn from the tool descriptors (Spanish and English)
+public           theme.js: applies the saved theme before the window is painted
 fixtures         sample documents and golden files
 licenses         third-party license texts shipped with the program
-scripts          get-pdfium.ps1: downloads PDFium with a pinned checksum
+packaging        user guides shipped in the zips, and release notes
+scripts          get-pdfium.ps1 (downloads PDFium with a pinned checksum) and release checks
 ```
 
 Dependencies only point one way: `core ← engines ← tools ← src-tauri`.

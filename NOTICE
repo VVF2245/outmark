@@ -32,6 +32,12 @@ The license texts shipped with the program are in the `licenses/` folder.
       license for the fonts. Texts: licenses/typst-assets-LICENSE.txt and
       licenses/typst-assets-NOTICE.txt.
 
+  Inter, Lora and JetBrains Mono (the fonts of the interface)
+      SIL Open Font License 1.1. Unmodified files from rsms/inter,
+      cyrealtype/Lora-Cyrillic and JetBrains/JetBrainsMono.
+      Texts: licenses/Inter-OFL.txt, licenses/Lora-OFL.txt and
+      licenses/JetBrainsMono-OFL.txt.
+
   Tauri 2, tauri-plugin-dialog              Apache-2.0 OR MIT
   rfd (native file dialogs, used by the plugin)
                                             MIT

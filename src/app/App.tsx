@@ -1,45 +1,126 @@
-import { useEffect, useState } from "react";
-import { ConvertPanel } from "../features/convert/ConvertPanel";
-import { JobList } from "../features/jobs/JobList";
+import { useCallback, useEffect, useState } from "react";
+import { ToolScreen } from "../features/convert/ToolScreen";
+import { Home } from "../features/home/Home";
+import { JobsScreen } from "../features/jobs/JobsScreen";
 import { useJobs } from "../features/jobs/useJobs";
-import { ToolPicker } from "../features/tool-picker/ToolPicker";
-import { t } from "../shared/i18n";
-import { listTools, toConversionError, type ToolDescriptor } from "../shared/ipc";
-import { errorMessage } from "../features/jobs/JobList";
+import { useOutputFolder } from "../features/output/useOutputFolder";
+import { SettingsScreen } from "../features/settings/SettingsScreen";
+import { usePreferences } from "../features/settings/usePreferences";
+import { activeCounts, markSeen, unseenAlerts } from "../shared/alerts";
+import { newDraft, type Draft } from "../shared/drafts";
+import { errorMessage } from "../shared/errors";
+import { t, tn } from "../shared/i18n";
+import {
+  appVersion,
+  listTools,
+  toConversionError,
+  type ConversionError,
+  type ToolDescriptor,
+} from "../shared/ipc";
+import { backTarget, initialNavigation, open, type Screen } from "../shared/navigation";
+import { AppFooter } from "./AppFooter";
+import { AppHeader, type HeaderAlert } from "./AppHeader";
+import "./fonts.css";
 import "./app.css";
 
+const NOTHING_SEEN: ReadonlySet<string> = new Set();
+
+/** Tool shown by a screen, if it is a tool screen and the tool is in the list. */
+function findTool(screen: Screen | null, tools: ToolDescriptor[]): ToolDescriptor | undefined {
+  return screen?.name === "tool" ? tools.find((tool) => tool.id === screen.id) : undefined;
+}
+
 export default function App() {
+  // First of all: it sets the language that every `t()` of this render uses.
+  const preferences = usePreferences();
   const [tools, setTools] = useState<ToolDescriptor[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [navigation, setNavigation] = useState(initialNavigation);
+  // kept as data and translated while rendering, so it follows the language
+  const [loadError, setLoadError] = useState<ConversionError | null>(null);
+  const [version, setVersion] = useState<string | null>(null);
+  // Jobs and the output folder live here: every screen shares them, and the job updates
+  // arrive whichever screen is open.
   const { jobs, upsert, replaceAll } = useJobs();
+  const output = useOutputFolder();
+  // One draft per tool, so leaving a screen loses nothing.
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  // Only the id of each tool's last batch: its jobs are read from `jobs`, which is up to date.
+  const [lastBatches, setLastBatches] = useState<Record<string, string>>({});
+  // Ids of the finished jobs the user has had on the Jobs screen.
+  const [seen, setSeen] = useState(NOTHING_SEEN);
 
   useEffect(() => {
     listTools()
-      .then((list) => {
-        setTools(list);
-        setSelectedId((current) => current ?? list[0]?.id ?? null);
-      })
-      .catch((reason) => setLoadError(errorMessage(toConversionError(reason))));
+      .then(setTools)
+      .catch((reason) => setLoadError(toConversionError(reason)));
+    appVersion()
+      .then(setVersion)
+      .catch(() => {
+        // only shown as information: the app works without it
+      });
   }, []);
 
-  const selected = tools.find((tool) => tool.id === selectedId);
+  const navigate = useCallback((screen: Screen) => setNavigation((now) => open(now, screen)), []);
+
+  const { screen } = navigation;
+  const onJobs = screen.name === "jobs";
+
+  // What ends while the Jobs screen is open is seen too.
+  useEffect(() => {
+    if (onJobs) setSeen((before) => markSeen(jobs, before));
+  }, [onJobs, jobs]);
+
+  const tool = findTool(screen, tools);
+  const backTool = findTool(backTarget(navigation), tools);
+  const active = activeCounts(jobs);
+  // On the Jobs screen everything is in view, even before the effect above has run.
+  const unseen = onJobs ? { failed: 0, warnings: 0 } : unseenAlerts(jobs, seen);
+  const alerts: HeaderAlert[] = [];
+  if (unseen.failed > 0) alerts.push({ kind: "error", text: tn("nav.failed", unseen.failed) });
+  if (unseen.warnings > 0) alerts.push({ kind: "warning", text: tn("nav.warnings", unseen.warnings) });
 
   return (
-    <main className="app">
-      <header>
-        <h1>{t("app.title")}</h1>
-        <p className="muted">{t("app.tagline")}</p>
-      </header>
-
-      {loadError && <p className="notice">{loadError}</p>}
-      {selected && (
-        <>
-          <ToolPicker tools={tools} selectedId={selected.id} onSelect={setSelectedId} />
-          <ConvertPanel tool={selected} onJobs={(created) => created.forEach(upsert)} />
-        </>
-      )}
-      <JobList jobs={jobs} onReplace={replaceAll} />
-    </main>
+    <div className="app-shell">
+      <AppHeader
+        screen={screen}
+        backTo={backTool ? { id: backTool.id, name: t(backTool.name) } : null}
+        activeJobs={active.running + active.queued}
+        alerts={alerts}
+        onNavigate={navigate}
+      />
+      {/* The key makes each screen start at the top instead of keeping the scroll of the last one. */}
+      <main className="app-main" key={screen.name === "tool" ? `tool-${screen.id}` : screen.name}>
+        {loadError && (
+          <p className="app-error" role="alert">
+            {errorMessage(loadError)}
+          </p>
+        )}
+        {screen.name === "home" && (
+          <Home tools={tools} onOpenTool={(id) => navigate({ name: "tool", id })} />
+        )}
+        {tool && (
+          <ToolScreen
+            tool={tool}
+            draft={drafts[tool.id] ?? newDraft(tool)}
+            onDraft={(update) =>
+              setDrafts((all) => ({ ...all, [tool.id]: update(all[tool.id] ?? newDraft(tool)) }))
+            }
+            output={output}
+            lastBatch={jobs.filter((job) => job.batch === lastBatches[tool.id])}
+            onStarted={(created) => {
+              created.forEach(upsert);
+              const batch = created[0]?.batch;
+              if (batch !== undefined) setLastBatches((all) => ({ ...all, [tool.id]: batch }));
+            }}
+            onOpenJobs={() => navigate({ name: "jobs" })}
+          />
+        )}
+        {screen.name === "jobs" && <JobsScreen jobs={jobs} tools={tools} onReplace={replaceAll} />}
+        {screen.name === "settings" && (
+          <SettingsScreen preferences={preferences} output={output} version={version} />
+        )}
+      </main>
+      <AppFooter version={version === null ? null : `v${version}`} />
+    </div>
   );
 }

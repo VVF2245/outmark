@@ -16,7 +16,7 @@ pub mod testing;
 
 pub use glyphs::{Glyph, PageGlyphs, extract_pages, extract_pages_with};
 pub use lines::{Line, PageLines, group_lines};
-pub use pdfium::{PdfSource, PdfiumLocation, with_document};
+pub use pdfium::{PdfSource, PdfiumLocation, page_count, with_document};
 
 #[cfg(test)]
 mod fixture_tests;

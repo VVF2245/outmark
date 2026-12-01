@@ -12,6 +12,15 @@ use ts_rs::TS;
 
 use crate::error::ConversionError;
 
+/// Group a tool belongs to on the home screen. The UI translates it as `category.<value>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ToolCategory {
+    /// Turns a file into another format.
+    Convert,
+}
+
 /// Static description of a tool, enough for the UI to render its form.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -22,6 +31,7 @@ pub struct ToolDescriptor {
     pub name: String,
     /// Translation key of the description.
     pub description: String,
+    pub category: ToolCategory,
     /// Accepted input file extensions, lowercase and without the dot.
     pub inputs: Vec<String>,
     /// Extension of the produced files.
@@ -39,15 +49,25 @@ pub struct OptionSpec {
     pub label: String,
     /// Translation key of a short explanation shown under the control.
     pub help: Option<String>,
+    /// Translation key of a group title: consecutive options with the same group are drawn
+    /// on one row.
+    pub group: Option<String>,
     pub kind: OptionKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(tag = "type", rename_all = "camelCase")]
-#[ts(export)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[ts(export, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum OptionKind {
     Choice { choices: Vec<OptionChoice>, default: String },
-    Number { min: f64, max: f64, default: f64, step: f64 },
+    Number {
+        min: f64,
+        max: f64,
+        default: f64,
+        step: f64,
+        /// Translation key shown instead of the value 0.
+        zero_label: Option<String>,
+    },
     Bool { default: bool },
 }
 
@@ -57,6 +77,8 @@ pub struct OptionChoice {
     pub value: String,
     /// Label identifier the UI translates.
     pub label: String,
+    /// Translation key of a short explanation of this choice.
+    pub help: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -205,6 +227,22 @@ mod tests {
         assert_eq!(v, OptionValue::Number(2.5));
         let v: OptionValue = serde_json::from_str("\"a4\"").unwrap();
         assert_eq!(v, OptionValue::Text("a4".into()));
+    }
+
+    #[test]
+    fn number_option_serializes_in_camel_case() {
+        let kind = OptionKind::Number {
+            min: 0.0,
+            max: 9.0,
+            default: 0.0,
+            step: 1.0,
+            zero_label: Some("pages.first".into()),
+        };
+        let json = serde_json::to_value(&kind).unwrap();
+        assert_eq!(json["type"], "number");
+        assert_eq!(json["zeroLabel"], "pages.first");
+        assert!(json.get("zero_label").is_none());
+        assert_eq!(serde_json::from_value::<OptionKind>(json).unwrap(), kind);
     }
 
     #[test]

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use outmark_core::{
     CancelToken, ConversionError, ConversionOutcome, ConversionReport, ConversionRequest,
-    ConversionWarning, OptionChoice, OptionKind, OptionSpec, Progress, Tool, ToolDescriptor,
+    ConversionWarning, OptionChoice, OptionKind, OptionSpec, Progress, Tool, ToolCategory, ToolDescriptor,
 };
 use outmark_engines::markdown_writer::{MarkdownOutput, to_markdown};
 use outmark_engines::pdf_reader::images::{
@@ -114,27 +114,41 @@ fn looks_like_notes(pages: &[PageLines]) -> bool {
 /// Name and description are translation keys, like every label of a descriptor.
 impl Tool for PdfToMd {
     fn descriptor(&self) -> ToolDescriptor {
-        let page = |key: &str, label: &str| OptionSpec {
+        // The first and last page share a row; 0 means "no limit" and the UI shows `zero`.
+        let page = |key: &str, label: &str, zero: &str| OptionSpec {
             key: key.to_string(),
             label: label.to_string(),
             help: Some(format!("{label}.help")),
-            kind: OptionKind::Number { min: 0.0, max: 100_000.0, default: 0.0, step: 1.0 },
+            group: Some("option.pages".to_string()),
+            kind: OptionKind::Number {
+                min: 0.0,
+                max: 100_000.0,
+                default: 0.0,
+                step: 1.0,
+                zero_label: Some(zero.to_string()),
+            },
         };
         ToolDescriptor {
             id: Self::ID.to_string(),
             name: "tool.pdfToMd.name".to_string(),
             description: "tool.pdfToMd.description".to_string(),
+            category: ToolCategory::Convert,
             inputs: Self::EXTENSIONS.iter().map(|e| e.to_string()).collect(),
             outputs: vec!["md".to_string()],
             options: vec![
                 OptionSpec {
                     key: "mode".to_string(),
                     label: "option.mode".to_string(),
-                    help: Some("option.mode.help".to_string()),
+                    help: None,
+                    group: None,
                     kind: OptionKind::Choice {
                         choices: ["auto", "notes", "slides"]
                             .iter()
-                            .map(|m| OptionChoice { value: m.to_string(), label: format!("mode.{m}") })
+                            .map(|m| OptionChoice {
+                                value: m.to_string(),
+                                label: format!("mode.{m}"),
+                                help: Some(format!("mode.{m}.help")),
+                            })
                             .collect(),
                         default: "auto".to_string(),
                     },
@@ -142,21 +156,27 @@ impl Tool for PdfToMd {
                 OptionSpec {
                     key: "images".to_string(),
                     label: "option.images".to_string(),
-                    help: Some("option.images.help".to_string()),
+                    help: None,
+                    group: None,
                     kind: OptionKind::Choice {
                         choices: ["auto", "embedded", "all", "none"]
                             .iter()
-                            .map(|m| OptionChoice { value: m.to_string(), label: format!("images.{m}") })
+                            .map(|m| OptionChoice {
+                                value: m.to_string(),
+                                label: format!("images.{m}"),
+                                help: Some(format!("images.{m}.help")),
+                            })
                             .collect(),
                         default: "auto".to_string(),
                     },
                 },
-                page("firstPage", "option.firstPage"),
-                page("lastPage", "option.lastPage"),
+                page("firstPage", "option.firstPage", "pages.first"),
+                page("lastPage", "option.lastPage", "pages.last"),
                 OptionSpec {
                     key: "removeHeadersFooters".to_string(),
                     label: "option.removeHeadersFooters".to_string(),
                     help: Some("option.removeHeadersFooters.help".to_string()),
+                    group: None,
                     kind: OptionKind::Bool { default: true },
                 },
             ],

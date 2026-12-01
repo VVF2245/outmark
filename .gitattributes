@@ -4,3 +4,7 @@ src/shared/ipc/bindings/** text eol=lf
 # Fixtures and golden files must have the same bytes on every OS (sizes are asserted)
 fixtures/** text eol=lf
 fixtures/**/*.pdf binary
+
+# Bundled fonts and their licenses keep the exact bytes of the official repositories
+*.woff2 binary
+licenses/*-OFL.txt -text

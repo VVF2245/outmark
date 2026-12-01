@@ -40,6 +40,7 @@ impl Default for Registry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use outmark_core::OptionKind;
 
     #[test]
     fn lists_and_finds_both_tools() {
@@ -55,8 +56,55 @@ mod tests {
     fn every_option_explains_itself() {
         for descriptor in Registry::default().descriptors() {
             for option in &descriptor.options {
-                let help = option.help.as_deref().unwrap_or("");
-                assert_eq!(help, format!("{}.help", option.label), "{}: {}", descriptor.id, option.key);
+                match (&option.help, &option.kind) {
+                    (Some(help), _) => {
+                        assert_eq!(help, &format!("{}.help", option.label), "{}: {}", descriptor.id, option.key)
+                    }
+                    // Without option-level help, the choices explain themselves.
+                    (None, OptionKind::Choice { choices, .. }) => {
+                        assert!(choices.iter().all(|c| c.help.is_some()), "{}: {}", descriptor.id, option.key)
+                    }
+                    (None, _) => panic!("{}: {} has no help", descriptor.id, option.key),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pdf_to_md_choices_carry_their_own_help() {
+        let descriptor = Registry::default().get("pdf_to_md").unwrap().descriptor();
+        let cases = [("mode", vec!["auto", "notes", "slides"]), ("images", vec!["auto", "embedded", "all", "none"])];
+        for (key, values) in cases {
+            let option = descriptor.options.iter().find(|o| o.key == key).unwrap();
+            assert_eq!(option.help, None, "{key}");
+            let OptionKind::Choice { choices, .. } = &option.kind else { panic!("{key} is not a choice") };
+            let helps: Vec<_> = choices.iter().map(|c| c.help.clone().unwrap()).collect();
+            assert_eq!(helps, values.iter().map(|v| format!("{key}.{v}.help")).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn page_options_share_a_group_and_name_their_zero() {
+        let descriptor = Registry::default().get("pdf_to_md").unwrap().descriptor();
+        let mut grouped = Vec::new();
+        for option in &descriptor.options {
+            match (&option.kind, option.key.as_str()) {
+                (OptionKind::Number { zero_label, .. }, "firstPage") => {
+                    assert_eq!(zero_label.as_deref(), Some("pages.first"));
+                    grouped.push(option.group.clone());
+                }
+                (OptionKind::Number { zero_label, .. }, "lastPage") => {
+                    assert_eq!(zero_label.as_deref(), Some("pages.last"));
+                    grouped.push(option.group.clone());
+                }
+                _ => assert_eq!(option.group, None, "{}", option.key),
+            }
+        }
+        assert_eq!(grouped, vec![Some("option.pages".to_string()); 2]);
+        for option in &Registry::default().get("md_to_pdf").unwrap().descriptor().options {
+            assert_eq!(option.group, None);
+            if let OptionKind::Number { zero_label, .. } = &option.kind {
+                assert_eq!(*zero_label, None);
             }
         }
     }

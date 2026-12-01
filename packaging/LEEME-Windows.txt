@@ -36,15 +36,26 @@ IMPORTANTE
 CÓMO SE USA
 -----------
 
-1. Arriba, elige qué quieres hacer: "PDF → Markdown" o "Markdown → PDF".
-2. Arrastra tus ficheros a la ventana o pulsa "Buscar ficheros...".
+1. En la pantalla de inicio, elige qué quieres hacer: "PDF → Markdown" o
+   "Markdown → PDF".
+2. Arrastra tus ficheros a la ventana o pulsa "Buscar ficheros…".
 3. Si quieres, cambia las opciones. Cada una explica para qué sirve.
-4. Pulsa "Convertir".
-5. Cuando termine, pulsa "Mostrar en la carpeta" para ver el resultado.
+4. Pulsa "Convertir". El botón muestra cuántos ficheros vas a convertir,
+   por ejemplo "Convertir 3 ficheros".
+5. Cuando termine, la herramienta solo muestra un resumen. Pulsa
+   "Ver trabajos" (o "Trabajos", arriba). Allí está cada fichero con su
+   botón "Mostrar en la carpeta" para ver el resultado. Los avisos y los
+   errores salen debajo de cada fichero.
 
 Los resultados se guardan en tu carpeta Descargas. Puedes elegir otra con
-"Cambiar...". OutMark nunca borra ni modifica el fichero original, y nunca
-sobrescribe un fichero que ya exista.
+"Cambiar…", abajo en cada herramienta, o en Configuración (el engranaje
+de arriba a la derecha). OutMark nunca borra ni modifica el fichero
+original, y nunca sobrescribe un fichero que ya exista.
+
+El idioma de OutMark es el de tu sistema: español si tu sistema está en
+español, y si no, inglés. Puedes cambiarlo en Configuración, con los
+botones "Sistema", "Español" y "English". Allí también puedes cambiar el
+tema.
 
 
 SI ALGO NO VA BIEN
@@ -54,7 +65,8 @@ SI ALGO NO VA BIEN
   OutMark todavía no sabe leer texto dentro de imágenes.
 
 - El resultado no queda perfecto: un PDF no guarda bien su estructura,
-  así que la conversión es aproximada. Revisa los "Avisos" de cada fichero.
+  así que la conversión es aproximada. Los avisos de cada fichero salen
+  debajo de él, en la pantalla "Trabajos".
 
 - La ventana sale en blanco o el programa no se abre: instala
   "Microsoft Edge WebView2 Runtime", gratis, desde la página de Microsoft:

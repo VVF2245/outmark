@@ -13,4 +13,9 @@ label: string,
 /**
  * Translation key of a short explanation shown under the control.
  */
-help: string | null, kind: OptionKind, };
+help: string | null, 
+/**
+ * Translation key of a group title: consecutive options with the same group are drawn
+ * on one row.
+ */
+group: string | null, kind: OptionKind, };
