@@ -9,6 +9,7 @@ pub mod images;
 pub mod lines;
 pub mod notes;
 pub mod pdfium;
+pub mod repeated;
 pub mod slides;
 pub mod tables;
 #[doc(hidden)]

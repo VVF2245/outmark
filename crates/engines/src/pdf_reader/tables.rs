@@ -11,6 +11,8 @@
 //! Limits: a table that crosses a page is two tables, a cell with several lines is several
 //! rows, and merged cells are not understood. The first row is taken as the header.
 
+use std::ops::Range;
+
 use outmark_core::TableAlign;
 
 use super::clean::{fix_loose_accents, strip_dot_leaders};
@@ -20,8 +22,8 @@ use super::lines::Line;
 /// A gap wider than this many font sizes separates two cells (a word space is about 0.15).
 const CELL_GAP: f32 = 1.0;
 /// A table has a header and at least two more rows.
-const MIN_ROWS: usize = 3;
-const MIN_COLUMNS: usize = 2;
+pub(super) const MIN_ROWS: usize = 3;
+pub(super) const MIN_COLUMNS: usize = 2;
 /// A line further than this many line pitches below the previous one is not the next row.
 const ROW_GAP: f32 = 2.2;
 /// Most rows must fill every column, or the run is not read as a table.
@@ -194,52 +196,61 @@ fn build(start: usize, page: u32, last_baseline: f32, rows: &[Vec<Cell>]) -> Opt
     })
 }
 
-/// Finds the tables among `lines` (in reading order). `pitch` is the usual distance between
-/// two lines of one paragraph.
-pub fn detect(lines: &[&Line], pitch: f32) -> Detection {
-    let mut found = Detection::default();
-    // the cells of every line, computed once (code lines have none)
-    let all: Vec<Vec<Cell>> =
-        lines.iter().map(|line| if line.mono { Vec::new() } else { cells(line) }).collect();
+/// The cells of every line, computed once (code lines have none).
+pub(super) fn line_cells(lines: &[&Line]) -> Vec<Vec<Cell>> {
+    lines.iter().map(|line| if line.mono { Vec::new() } else { cells(line) }).collect()
+}
+
+/// The runs of consecutive lines that could be the rows of a table: all on one page, with
+/// at least [`MIN_COLUMNS`] cells each, each one at most [`ROW_GAP`] pitches below the
+/// previous one. Every line with enough cells is in one run, even if it is alone. `counts` is
+/// the number of cells of each line (see [`line_cells`]; a code line has none).
+///
+/// [`detect`] and the search for repeated text both use it, so they cannot disagree.
+pub(super) fn row_runs(lines: &[&Line], counts: &[usize], pitch: f32) -> Vec<Range<usize>> {
+    let mut runs = Vec::new();
     let mut i = 0;
     while i < lines.len() {
-        if all[i].len() < MIN_COLUMNS {
+        if counts[i] < MIN_COLUMNS {
             i += 1;
             continue;
         }
-        // extend the run while the next line is a row too
-        let mut rows = vec![all[i].clone()];
         let mut j = i + 1;
         while j < lines.len() {
             let (prev, next) = (lines[j - 1], lines[j]);
             let below = prev.baseline - next.baseline;
-            if next.page != prev.page || below <= 0.0 || below > ROW_GAP * pitch || all[j].len() < MIN_COLUMNS {
+            if next.page != prev.page || below <= 0.0 || below > ROW_GAP * pitch || counts[j] < MIN_COLUMNS {
                 break;
             }
-            rows.push(all[j].clone());
             j += 1;
         }
+        runs.push(i..j);
+        i = j;
+    }
+    runs
+}
+
+/// Finds the tables among `lines` (in reading order). `pitch` is the usual distance between
+/// two lines of one paragraph.
+pub fn detect(lines: &[&Line], pitch: f32) -> Detection {
+    let mut found = Detection::default();
+    let all = line_cells(lines);
+    let counts: Vec<usize> = all.iter().map(Vec::len).collect();
+    for run in row_runs(lines, &counts, pitch) {
+        let rows = &all[run.clone()];
         // an index with dot leaders is text, not a table
-        if rows.iter().flatten().any(|c| strip_dot_leaders(&c.text).1) || is_numbered_listing(&rows) {
-            i = j;
+        if rows.iter().flatten().any(|c| strip_dot_leaders(&c.text).1) || is_numbered_listing(rows) {
             continue;
         }
-        let page = lines[i].page;
+        let page = lines[run.start].page;
         let table = (rows.len() >= MIN_ROWS)
-            .then(|| build(i, page, lines[j - 1].baseline, &rows))
+            .then(|| build(run.start, page, lines[run.end - 1].baseline, rows))
             .flatten();
-        match table {
-            Some(table) => {
-                i = table.end;
-                found.tables.push(table);
-            }
-            None => {
-                if rows.len() >= 2 && !found.candidates.contains(&page) {
-                    found.candidates.push(page);
-                }
-                i = j;
-            }
+        // a table ends where its run ends
+        if table.is_none() && rows.len() >= 2 && !found.candidates.contains(&page) {
+            found.candidates.push(page);
         }
+        found.tables.extend(table);
     }
     found
 }

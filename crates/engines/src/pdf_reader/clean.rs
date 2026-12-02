@@ -150,10 +150,10 @@ pub fn strip_dot_leaders(text: &str) -> (String, bool) {
 /// (fraction of the page height).
 const MARGIN_BAND: f32 = 0.12;
 /// Lines at the same place in at least this many pages (and fraction of pages) are repeated.
-const MIN_REPEATS: usize = 3;
+pub(super) const MIN_REPEATS: usize = 3;
 const MIN_REPEAT_FRACTION: f32 = 0.3;
 /// Vertical distance, in points, below which two positions are "the same".
-const POSITION_TOLERANCE: f32 = 4.0;
+pub(super) const POSITION_TOLERANCE: f32 = 4.0;
 
 /// Whether a margin line may be a header or footer. Lines with letters qualify. Without
 /// letters only a page number does (a few digits, optionally between dashes, bars or a
@@ -222,7 +222,26 @@ pub(crate) fn body_size(pages: &[PageLines]) -> f32 {
 }
 
 /// Lines set bigger than the body text by more than this factor are titles, never furniture.
-const TITLE_SIZE_FACTOR: f32 = 1.05;
+pub(super) const TITLE_SIZE_FACTOR: f32 = 1.05;
+
+/// A line of the document: index of its page and index of the line in that page.
+pub(super) type LineRef = (usize, usize);
+
+/// How many different pages `group` is on.
+pub(super) fn pages_in(group: &[LineRef]) -> usize {
+    group.iter().map(|&(page, _)| page).collect::<BTreeSet<_>>().len()
+}
+
+/// Splits lines, given with their distance from the page bottom, into groups at the same
+/// height. Neighbours closer than the tolerance are at the same height, so a header that
+/// drifts a fraction of a point is still one group.
+pub(super) fn groups_by_height(mut found: Vec<(f32, LineRef)>) -> Vec<Vec<LineRef>> {
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found
+        .chunk_by(|a, b| b.0 - a.0 <= POSITION_TOLERANCE)
+        .map(|group| group.iter().map(|&(_, line)| line).collect())
+        .collect()
+}
 
 /// Finds headers, footers and page numbers: text that repeats at the same height, in the
 /// allowed margin bands, on many pages. Returns, for each page, one flag per line
@@ -230,9 +249,19 @@ const TITLE_SIZE_FACTOR: f32 = 1.05;
 ///
 /// Text set bigger than the body is never flagged: it is a heading or a slide title.
 pub fn repeated_margin_lines(pages: &[PageLines], bands: MarginBands) -> Vec<Vec<bool>> {
+    let mut flags: Vec<Vec<bool>> = pages.iter().map(|p| vec![false; p.lines.len()]).collect();
+    for (page, line) in margin_groups(pages, bands).into_iter().flatten() {
+        flags[page][line] = true;
+    }
+    flags
+}
+
+/// The groups of lines behind [`repeated_margin_lines`]: each one is the same text at the
+/// same height on enough pages.
+pub(super) fn margin_groups(pages: &[PageLines], bands: MarginBands) -> Vec<Vec<LineRef>> {
     let body = body_size(pages);
-    // (normalized text, top band?) -> every occurrence as (distance from page bottom, page, line)
-    let mut occurrences: HashMap<(String, bool), Vec<(f32, usize, usize)>> = HashMap::new();
+    // (normalized text, top band?) -> every occurrence, with its distance from the page bottom
+    let mut occurrences: HashMap<(String, bool), Vec<(f32, LineRef)>> = HashMap::new();
     for (page_index, page) in pages.iter().enumerate() {
         for (line_index, line) in page.lines.iter().enumerate() {
             if line.size > body * TITLE_SIZE_FACTOR {
@@ -245,32 +274,18 @@ pub fn repeated_margin_lines(pages: &[PageLines], bands: MarginBands) -> Vec<Vec
                 occurrences
                     .entry((normalize_for_repeat(&line.text), top_band))
                     .or_default()
-                    .push((from_bottom, page_index, line_index));
+                    .push((from_bottom, (page_index, line_index)));
             }
         }
     }
 
-    let needed = MIN_REPEATS.max((MIN_REPEAT_FRACTION * pages.len() as f32).ceil() as usize);
-    let mut flags: Vec<Vec<bool>> = pages.iter().map(|p| vec![false; p.lines.len()]).collect();
-    for mut found in occurrences.into_values() {
-        // Cluster by height: neighbours closer than the tolerance are the same position,
-        // so a header that drifts a fraction of a point is still one group.
-        found.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut start = 0;
-        for end in 1..=found.len() {
-            if end == found.len() || found[end].0 - found[end - 1].0 > POSITION_TOLERANCE {
-                let cluster = &found[start..end];
-                let on_pages: BTreeSet<usize> = cluster.iter().map(|&(_, page, _)| page).collect();
-                if on_pages.len() >= needed {
-                    for &(_, page, line) in cluster {
-                        flags[page][line] = true;
-                    }
-                }
-                start = end;
-            }
-        }
-    }
-    flags
+    let needed = margin_minimum(pages.len());
+    occurrences.into_values().flat_map(groups_by_height).filter(|group| pages_in(group) >= needed).collect()
+}
+
+/// On how many pages, among `pages`, a header or footer must be to be repeated.
+pub(super) fn margin_minimum(pages: usize) -> usize {
+    MIN_REPEATS.max((MIN_REPEAT_FRACTION * pages as f32).ceil() as usize)
 }
 
 #[cfg(test)]
