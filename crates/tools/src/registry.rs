@@ -73,7 +73,11 @@ mod tests {
     #[test]
     fn pdf_to_md_choices_carry_their_own_help() {
         let descriptor = Registry::default().get("pdf_to_md").unwrap().descriptor();
-        let cases = [("mode", vec!["auto", "notes", "slides"]), ("images", vec!["auto", "embedded", "all", "none"])];
+        let cases = [
+            ("mode", vec!["auto", "notes", "slides"]),
+            ("images", vec!["auto", "embedded", "all", "none"]),
+            ("repeatedText", vec!["margins", "page", "none"]),
+        ];
         for (key, values) in cases {
             let option = descriptor.options.iter().find(|o| o.key == key).unwrap();
             assert_eq!(option.help, None, "{key}");

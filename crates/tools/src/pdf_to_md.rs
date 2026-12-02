@@ -102,6 +102,15 @@ impl ImagesMode {
     }
 }
 
+/// The `repeatedText` option. Anything unknown is the default.
+fn repeated_text_option(request: &ConversionRequest) -> RepeatedText {
+    match request.text_option("repeatedText") {
+        Some("page") => RepeatedText::FirstOnly,
+        Some("none") => RepeatedText::Keep,
+        _ => RepeatedText::Margins,
+    }
+}
+
 fn warning(code: &str, detail: String, page: Option<u32>) -> ConversionWarning {
     ConversionWarning { code: code.to_string(), detail, page }
 }
@@ -174,11 +183,21 @@ impl Tool for PdfToMd {
                 page("firstPage", "option.firstPage", "pages.first"),
                 page("lastPage", "option.lastPage", "pages.last"),
                 OptionSpec {
-                    key: "removeHeadersFooters".to_string(),
-                    label: "option.removeHeadersFooters".to_string(),
-                    help: Some("option.removeHeadersFooters.help".to_string()),
+                    key: "repeatedText".to_string(),
+                    label: "option.repeatedText".to_string(),
+                    help: None,
                     group: None,
-                    kind: OptionKind::Bool { default: true },
+                    kind: OptionKind::Choice {
+                        choices: ["margins", "page", "none"]
+                            .iter()
+                            .map(|m| OptionChoice {
+                                value: m.to_string(),
+                                label: format!("repeatedText.{m}"),
+                                help: Some(format!("repeatedText.{m}.help")),
+                            })
+                            .collect(),
+                        default: "margins".to_string(),
+                    },
                 },
             ],
         }
@@ -192,10 +211,7 @@ impl Tool for PdfToMd {
     ) -> Result<ConversionOutcome, ConversionError> {
         let first = page_option(request, "firstPage");
         let last = page_option(request, "lastPage");
-        let repeated = match request.bool_option("removeHeadersFooters") {
-            Some(false) => RepeatedText::Keep,
-            _ => RepeatedText::Margins,
-        };
+        let repeated = repeated_text_option(request);
         let mode = Mode::from_option(request);
         let images_mode = ImagesMode::from_option(request);
         let total = request.inputs.len().max(1) as f32;
@@ -367,7 +383,7 @@ mod tests {
         assert_eq!(descriptor.inputs, ["pdf"]);
         assert_eq!(descriptor.outputs, ["md"]);
         let keys: Vec<&str> = descriptor.options.iter().map(|o| o.key.as_str()).collect();
-        assert_eq!(keys, ["mode", "images", "firstPage", "lastPage", "removeHeadersFooters"]);
+        assert_eq!(keys, ["mode", "images", "firstPage", "lastPage", "repeatedText"]);
         assert!(matches!(descriptor.options[0].kind, OptionKind::Choice { .. }));
         assert!(matches!(descriptor.options[2].kind, OptionKind::Number { step: 1.0, .. }));
     }
@@ -416,10 +432,48 @@ mod tests {
     fn headers_and_footers_stay_when_asked() {
         let Some(tool) = tool() else { return };
         let out = TempDir::new("pdf-md-furniture");
-        let req = request(&fixture("slides.pdf"), out.path(), &[("removeHeadersFooters", OptionValue::Bool(false))]);
+        let req = request(&fixture("slides.pdf"), out.path(), &[("repeatedText", OptionValue::Text("none".into()))]);
         let outcome = run(&tool, &req).unwrap();
         let text = std::fs::read_to_string(&outcome.outputs[0]).unwrap();
         assert!(text.contains("Bases de datos · Curso 2026"), "{text}");
+    }
+
+    #[test]
+    fn each_repeated_text_choice_reaches_the_output_and_the_report() {
+        let Some(tool) = tool() else { return };
+        let out = TempDir::new("pdf-md-repeated");
+        // (option, stamp count, slide footer count, removed lines in the report)
+        let cases = [
+            (None, 10, 0, None),
+            (Some("margins"), 10, 0, None),
+            (Some("something else"), 10, 0, None),
+            (Some("page"), 1, 1, Some("36")),
+            (Some("none"), 10, 8, None),
+        ];
+        for (value, stamps, footers, removed) in cases {
+            let options: Vec<_> =
+                value.map(|v| ("repeatedText", OptionValue::Text(v.to_string()))).into_iter().collect();
+            let convert = |name: &str| {
+                let outcome = run(&tool, &request(&fixture(name), out.path(), &options)).unwrap();
+                (std::fs::read_to_string(&outcome.outputs[0]).unwrap(), outcome.report.warnings)
+            };
+            let (text, warnings) = convert("repeated.pdf");
+            assert_eq!(text.matches("Calle Inventada").count(), stamps, "{value:?}");
+            let found = warnings.iter().find(|w| w.code == "repeatedTextRemoved");
+            assert_eq!(found.map(|w| w.detail.as_str()), removed, "{value:?}");
+
+            let (slides, _) = convert("slides.pdf");
+            assert_eq!(slides.matches("Bases de datos · Curso 2026").count(), footers, "{value:?}");
+        }
+    }
+
+    #[test]
+    fn nothing_is_reported_when_no_text_repeats() {
+        let Some(tool) = tool() else { return };
+        let out = TempDir::new("pdf-md-no-repeats");
+        let req = request(&fixture("table.pdf"), out.path(), &[("repeatedText", OptionValue::Text("page".into()))]);
+        let outcome = run(&tool, &req).unwrap();
+        assert!(outcome.report.warnings.iter().all(|w| w.code != "repeatedTextRemoved"));
     }
 
     #[test]
