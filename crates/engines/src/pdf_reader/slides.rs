@@ -6,20 +6,15 @@
 
 use outmark_core::{Block, BlockKind, ConversionWarning, Document, Inline, ListItem};
 
-use super::clean::{MarginBands, body_size, fix_loose_accents, join_lines, repeated_margin_lines};
+use super::clean::{MarginBands, body_size, fix_loose_accents, join_lines};
 use super::lines::{Line, PageLines};
+use super::repeated::{RepeatedText, lines_to_remove};
 
 /// Options of the slides conversion.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SlideOptions {
-    /// Drop footers and slide numbers repeated on many slides.
-    pub remove_furniture: bool,
-}
-
-impl Default for SlideOptions {
-    fn default() -> Self {
-        Self { remove_furniture: true }
-    }
+    /// Footers, slide numbers and other text repeated on many slides.
+    pub repeated: RepeatedText,
 }
 
 /// Whether the lines of a slide look like a table. Two text boxes side by side also split
@@ -65,14 +60,13 @@ const HANGING_INDENT_TOLERANCE: f32 = 0.5;
 /// Converts the slides of a document into a [`Document`]: one level-2 heading per slide.
 pub fn slides_to_document(pages: &[PageLines], options: SlideOptions) -> (Document, Vec<ConversionWarning>) {
     let body = body_size(pages);
-    let flags = if options.remove_furniture {
-        repeated_margin_lines(pages, MarginBands::BottomOnly)
-    } else {
-        pages.iter().map(|p| vec![false; p.lines.len()]).collect()
-    };
+    let (flags, repeated_warning) =
+        lines_to_remove(pages, options.repeated, MarginBands::BottomOnly, |_| DEFAULT_PITCH * body, |lines| {
+            title_lines(lines, body)
+        });
 
     let mut blocks = Vec::new();
-    let mut warnings = Vec::new();
+    let mut warnings: Vec<ConversionWarning> = repeated_warning.into_iter().collect();
     for (page, page_flags) in pages.iter().zip(&flags) {
         let lines: Vec<&Line> =
             page.lines.iter().zip(page_flags).filter(|(_, removed)| !**removed).map(|(l, _)| l).collect();
@@ -878,8 +872,8 @@ mod tests {
                 })
                 .collect()
         };
-        let with = slides_to_document(&make(), SlideOptions { remove_furniture: true }).0;
-        let without = slides_to_document(&make(), SlideOptions { remove_furniture: false }).0;
+        let with = slides_to_document(&make(), SlideOptions { repeated: RepeatedText::Margins }).0;
+        let without = slides_to_document(&make(), SlideOptions { repeated: RepeatedText::Keep }).0;
         let has_footer = |doc: &Document| {
             doc.blocks.iter().any(|b| matches!(&b.kind, BlockKind::Paragraph(p) if matches!(&p[0], Inline::Text(t) if t.starts_with("Course 2026"))))
         };

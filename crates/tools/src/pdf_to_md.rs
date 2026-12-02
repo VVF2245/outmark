@@ -21,6 +21,7 @@ use outmark_engines::pdf_reader::images::{
     ExtractedMedia, GRAPHIC_PAGE_SHAPES, RENDER_WIDTH_PX, add_media, extract_media, filter_images, render_pages,
 };
 use outmark_engines::pdf_reader::notes::{NoteOptions, notes_to_document};
+use outmark_engines::pdf_reader::repeated::RepeatedText;
 use outmark_engines::pdf_reader::slides::{SlideOptions, slides_to_document};
 use outmark_engines::pdf_reader::{PageLines, PdfSource, PdfiumLocation, extract_pages_with, group_lines};
 
@@ -191,7 +192,10 @@ impl Tool for PdfToMd {
     ) -> Result<ConversionOutcome, ConversionError> {
         let first = page_option(request, "firstPage");
         let last = page_option(request, "lastPage");
-        let remove_furniture = request.bool_option("removeHeadersFooters").unwrap_or(true);
+        let repeated = match request.bool_option("removeHeadersFooters") {
+            Some(false) => RepeatedText::Keep,
+            _ => RepeatedText::Margins,
+        };
         let mode = Mode::from_option(request);
         let images_mode = ImagesMode::from_option(request);
         let total = request.inputs.len().max(1) as f32;
@@ -247,9 +251,9 @@ impl Tool for PdfToMd {
                 }
             };
             let (mut document, mut warnings) = if notes {
-                notes_to_document(&pages, NoteOptions { remove_furniture })
+                notes_to_document(&pages, NoteOptions { repeated })
             } else {
-                slides_to_document(&pages, SlideOptions { remove_furniture })
+                slides_to_document(&pages, SlideOptions { repeated })
             };
 
             // A slide with a diagram is drawn with shapes, not images: it gets a picture.

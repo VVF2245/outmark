@@ -13,22 +13,17 @@ use std::sync::Arc;
 
 use outmark_core::{Block, BlockKind, ConversionWarning, Document, Inline};
 
-use super::clean::{MarginBands, body_size, join_lines, repeated_margin_lines, strip_dot_leaders};
+use super::clean::{MarginBands, body_size, join_lines, strip_dot_leaders};
 use super::lines::{Line, PageLines};
+use super::repeated::{RepeatedText, lines_to_remove};
 use super::slides::{Bullet, list_blocks, split_marker, text_start};
 use super::tables::{self, TableSpan};
 
 /// Options of the notes conversion.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct NoteOptions {
-    /// Drop page numbers and running headers and footers repeated on many pages.
-    pub remove_furniture: bool,
-}
-
-impl Default for NoteOptions {
-    fn default() -> Self {
-        Self { remove_furniture: true }
-    }
+    /// Page numbers, running headers and footers, and other text repeated on many pages.
+    pub repeated: RepeatedText,
 }
 
 /// A line this much bigger than the body may be a heading.
@@ -71,14 +66,17 @@ const DEFAULT_PITCH: f32 = 1.2;
 /// Converts running text into a [`Document`].
 ///
 /// Warnings: `tableLowConfidence` for a table with missing cells, `tableCandidate` for a run of
-/// lines that looks like a table but was left as text.
+/// lines that looks like a table but was left as text, and `repeatedTextRemoved` (see
+/// [`RepeatedText::FirstOnly`]).
 pub fn notes_to_document(pages: &[PageLines], options: NoteOptions) -> (Document, Vec<ConversionWarning>) {
     let body = body_size(pages);
-    let flags = if options.remove_furniture {
-        repeated_margin_lines(pages, MarginBands::TopAndBottom)
-    } else {
-        pages.iter().map(|p| vec![false; p.lines.len()]).collect()
-    };
+    let (flags, repeated_warning) = lines_to_remove(
+        pages,
+        options.repeated,
+        MarginBands::TopAndBottom,
+        |lines| pitch_of(lines, body),
+        |_| Vec::new(), // headings are bigger than the body, and that text always stays
+    );
 
     let mut items: Vec<Item> = Vec::new();
     for (page, page_flags) in pages.iter().zip(&flags) {
@@ -144,11 +142,10 @@ pub fn notes_to_document(pages: &[PageLines], options: NoteOptions) -> (Document
         builder.push_table(table);
     }
 
-    let mut warnings: Vec<ConversionWarning> = placed
-        .iter()
-        .filter(|(_, t)| t.low_confidence)
-        .map(|(_, t)| warning("tableLowConfidence", t.page))
-        .collect();
+    let mut warnings: Vec<ConversionWarning> = repeated_warning.into_iter().collect();
+    warnings.extend(
+        placed.iter().filter(|(_, t)| t.low_confidence).map(|(_, t)| warning("tableLowConfidence", t.page)),
+    );
     warnings.extend(detection.candidates.iter().map(|page| warning("tableCandidate", *page)));
     (Document { blocks: builder.finish(), ..Default::default() }, warnings)
 }
@@ -269,13 +266,18 @@ fn classify(item: &Item, body: f32, sizes: &[f32]) -> Kind {
 
 /// The usual distance between the baselines of two consecutive lines of one paragraph.
 fn line_pitch(items: &[Item], body: f32) -> f32 {
-    let mut gaps: Vec<f32> = items
+    pitch_of(&items.iter().map(|i| i.line).collect::<Vec<_>>(), body)
+}
+
+/// [`line_pitch`] of plain lines.
+fn pitch_of(lines: &[&Line], body: f32) -> f32 {
+    let mut gaps: Vec<f32> = lines
         .windows(2)
         .filter(|w| {
-            let (a, b) = (w[0].line, w[1].line);
+            let (a, b) = (w[0], w[1]);
             a.page == b.page && !a.mono && !b.mono && (a.size - b.size).abs() < 0.5
         })
-        .map(|w| w[0].line.baseline - w[1].line.baseline)
+        .map(|w| w[0].baseline - w[1].baseline)
         .filter(|gap| *gap > 0.5 * body && *gap < 2.2 * body)
         .collect();
     if gaps.is_empty() {
@@ -676,5 +678,155 @@ mod tests {
         assert!(ends_sentence("Done."));
         assert!(ends_sentence("Really?  "));
         assert!(!ends_sentence("and then the"));
+    }
+
+    /// A line of cells on page `n`.
+    fn page_line(n: u32, cells: &[(&str, f32)], y: f32) -> Line {
+        let mut line = cells_line(cells, y);
+        line.page = n;
+        line
+    }
+
+    fn page_of(n: u32, lines: Vec<Line>) -> PageLines {
+        PageLines { number: n, width: 595.0, height: 842.0, bottom: 0.0, lines }
+    }
+
+    /// A text that differs for each page and index, so that no line of it repeats.
+    fn word(n: u32, i: u32, k: usize) -> String {
+        let letters: String = [n, i].iter().map(|&x| char::from_u32('a' as u32 + x).unwrap()).collect();
+        letters.repeat(k)
+    }
+
+    fn table_headers(document: &Document) -> Vec<String> {
+        document
+            .blocks
+            .iter()
+            .filter_map(|b| match &b.kind {
+                BlockKind::Table { header, .. } => Some(format!("{header:?}")),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn assert_real_headers(document: &Document, count: usize) {
+        let headers = table_headers(document);
+        assert_eq!(headers.len(), count, "{headers:?}");
+        assert!(headers.iter().all(|h| h.contains("Name") && h.contains("Result")), "{headers:?}");
+    }
+
+    #[test]
+    fn a_dense_stamp_does_not_cost_the_headers_of_a_table_that_goes_on() {
+        // the stamp lines are closer than any other: measured with them, the pitch is too small
+        // to see the table, and its header would be left out as repeated text
+        let pages: Vec<PageLines> = (1..=4)
+            .map(|n| {
+                let at = |cells: &[(&str, f32)], y: f32| page_line(n, cells, y);
+                let mut lines: Vec<Line> =
+                    (0..4).map(|i| at(&[(&word(n, i, 15), 50.0)], 700.0 - 14.0 * i as f32)).collect();
+                lines.push(at(&[("Name", 50.0), ("Result", 250.0)], 500.0));
+                lines.extend(
+                    (0..3).map(|i| at(&[(&word(n, 4 + i, 3), 50.0), ("good", 250.0)], 478.0 - 22.0 * i as f32)),
+                );
+                lines.extend(
+                    (0..4).map(|i| at(&[(&format!("Stamp line {}", "x".repeat(i)), 50.0)], 200.0 - 8.0 * i as f32)),
+                );
+                page_of(n, lines)
+            })
+            .collect();
+        let (document, _) = notes_to_document(&pages, NoteOptions { repeated: RepeatedText::FirstOnly });
+        assert_real_headers(&document, 4);
+    }
+
+    /// Four pages with a table whose header is in the top margin, above three body lines.
+    fn pages_with_a_header_in_the_margin() -> Vec<PageLines> {
+        (1..=4)
+            .map(|n| {
+                let at = |cells: &[(&str, f32)], y: f32| page_line(n, cells, y);
+                let mut lines = vec![at(&[("Name", 50.0), ("Result", 250.0)], 760.0)];
+                lines.extend(
+                    (0..3).map(|i| at(&[(&word(n, i, 3), 50.0), ("good", 250.0)], 748.0 - 12.0 * i as f32)),
+                );
+                lines.extend((0..3).map(|i| at(&[(&word(n, 4 + i, 15), 50.0)], 500.0 - 14.0 * i as f32)));
+                page_of(n, lines)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_table_header_in_the_margin_stays_when_only_the_first_appearance_does() {
+        let pages = pages_with_a_header_in_the_margin();
+        let (document, _) = notes_to_document(&pages, NoteOptions { repeated: RepeatedText::FirstOnly });
+        assert_real_headers(&document, 4);
+    }
+
+    #[test]
+    fn the_margins_mode_still_removes_that_header_on_every_page() {
+        // on purpose: this mode does not change
+        let pages = pages_with_a_header_in_the_margin();
+        let (document, _) = notes_to_document(&pages, NoteOptions { repeated: RepeatedText::Margins });
+        let headers = table_headers(&document);
+        assert_eq!(headers.len(), 4);
+        assert!(headers.iter().all(|h| !h.contains("Name")), "{headers:?}");
+    }
+
+    #[test]
+    fn a_repeated_line_inside_a_table_does_not_hide_its_header() {
+        // header and a row, a stamp, and two more rows: without the stamp they are one table
+        let pages: Vec<PageLines> = (1..=4)
+            .map(|n| {
+                let at = |cells: &[(&str, f32)], y: f32| page_line(n, cells, y);
+                let mut lines: Vec<Line> =
+                    (0..3).map(|i| at(&[(&word(n, i, 15), 50.0)], 500.0 - 14.0 * i as f32)).collect();
+                lines.push(at(&[("Name", 50.0), ("Result", 250.0)], 400.0));
+                lines.push(at(&[(&word(n, 4, 3), 50.0), ("good", 250.0)], 388.0));
+                lines.push(at(&[("Office stamp", 50.0)], 376.0));
+                lines.extend(
+                    (5..7).map(|i| at(&[(&word(n, i, 3), 50.0), ("good", 250.0)], 364.0 - 12.0 * (i - 5) as f32)),
+                );
+                page_of(n, lines)
+            })
+            .collect();
+        let (document, _) = notes_to_document(&pages, NoteOptions { repeated: RepeatedText::FirstOnly });
+        // pages 2 to 4: the stamp is out, and the table has its header and three rows; page 1
+        // keeps the stamp, which splits its rows into two runs of two lines, so it has no table
+        assert_real_headers(&document, 3);
+        for block in &document.blocks {
+            if let BlockKind::Table { rows, .. } = &block.kind {
+                assert_eq!(rows.len(), 3);
+            }
+        }
+        let text = format!("{:?}", document.blocks);
+        assert_eq!(text.matches("Office stamp").count(), 1);
+    }
+
+    #[test]
+    fn a_running_header_with_a_page_number_does_not_become_a_table_row() {
+        // pages 8 to 14 print the numbers 6 to 12; tables start right below the running header
+        // on some pages (not on the first, where the header stays)
+        let pages: Vec<PageLines> = (8..=14)
+            .map(|n| {
+                let at = |cells: &[(&str, f32)], y: f32| page_line(n, cells, y);
+                let printed = (n - 2).to_string();
+                let mut lines = vec![at(&[("Example Author", 50.0), (&printed, 450.0)], 800.0)];
+                if [10, 11, 13].contains(&n) {
+                    lines.push(at(&[(&word(n, 0, 4), 50.0), ("Result", 250.0)], 788.0));
+                    lines.extend(
+                        (1..4).map(|i| at(&[(&word(n, i, 3), 50.0), ("good", 250.0)], 788.0 - 12.0 * i as f32)),
+                    );
+                }
+                lines.extend((0..3).map(|i| at(&[(&word(n, 4 + i, 15), 50.0)], 500.0 - 14.0 * i as f32)));
+                page_of(n, lines)
+            })
+            .collect();
+        let (first_only, _) = notes_to_document(&pages, NoteOptions { repeated: RepeatedText::FirstOnly });
+        let (margins, _) = notes_to_document(&pages, NoteOptions { repeated: RepeatedText::Margins });
+        let tables = |d: &Document| -> Vec<BlockKind> {
+            d.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Table { .. })).map(|b| b.kind.clone()).collect()
+        };
+        assert_eq!(tables(&first_only).len(), 3);
+        assert_eq!(tables(&first_only), tables(&margins));
+        // only page 8 keeps its running header
+        let text = format!("{:?}", first_only.blocks);
+        assert_eq!(text.matches("Example Author").count(), 1);
     }
 }
