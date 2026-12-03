@@ -114,6 +114,16 @@ mod tests {
     }
 
     #[test]
+    fn only_the_page_range_belongs_to_one_file() {
+        let per_file = |id: &str| -> Vec<String> {
+            let descriptor = Registry::default().get(id).unwrap().descriptor();
+            descriptor.options.into_iter().filter(|o| o.per_file).map(|o| o.key).collect()
+        };
+        assert_eq!(per_file("pdf_to_md"), vec!["firstPage".to_string(), "lastPage".to_string()]);
+        assert!(per_file("md_to_pdf").is_empty());
+    }
+
+    #[test]
     fn descriptor_ids_are_unique() {
         let ids: Vec<String> = Registry::default().descriptors().into_iter().map(|d| d.id).collect();
         let mut sorted = ids.clone();

@@ -53,6 +53,9 @@ pub struct OptionSpec {
     /// on one row.
     pub group: Option<String>,
     pub kind: OptionKind,
+    /// The value belongs to one file (such as a page range), so it is never remembered as
+    /// a default.
+    pub per_file: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

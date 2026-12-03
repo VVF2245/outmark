@@ -137,6 +137,7 @@ impl Tool for PdfToMd {
                 step: 1.0,
                 zero_label: Some(zero.to_string()),
             },
+            per_file: true,
         };
         ToolDescriptor {
             id: Self::ID.to_string(),
@@ -162,6 +163,7 @@ impl Tool for PdfToMd {
                             .collect(),
                         default: "auto".to_string(),
                     },
+                    per_file: false,
                 },
                 OptionSpec {
                     key: "images".to_string(),
@@ -179,6 +181,7 @@ impl Tool for PdfToMd {
                             .collect(),
                         default: "auto".to_string(),
                     },
+                    per_file: false,
                 },
                 page("firstPage", "option.firstPage", "pages.first"),
                 page("lastPage", "option.lastPage", "pages.last"),
@@ -198,6 +201,7 @@ impl Tool for PdfToMd {
                             .collect(),
                         default: "margins".to_string(),
                     },
+                    per_file: false,
                 },
             ],
         }

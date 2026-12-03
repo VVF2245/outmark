@@ -18,6 +18,7 @@ function number(key: string, group: string | null, kind: Partial<NumberKind> = {
     help: null,
     group,
     kind: { type: "number", min: 0, max: 100, default: 0, step: 1, zeroLabel: null, ...kind },
+    perFile: false,
   };
 }
 
@@ -27,6 +28,7 @@ const bool: OptionSpec = {
   help: null,
   group: null,
   kind: { type: "bool", default: true },
+  perFile: false,
 };
 
 test("defaultValues takes every default", () => {
@@ -36,6 +38,7 @@ test("defaultValues takes every default", () => {
     help: null,
     group: null,
     kind: { type: "choice", choices: [], default: "auto" },
+    perFile: false,
   };
   assert.deepEqual(defaultValues([choice, number("n", null, { default: 5 }), bool]), {
     mode: "auto",
