@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { OptionSpec, OptionValue } from "../../shared/ipc";
 import { t } from "../../shared/i18n";
 import {
@@ -14,6 +14,16 @@ interface Props {
   specs: OptionSpec[];
   values: OptionValues;
   onChange: (key: string, value: OptionValue) => void;
+  /** Folded away. The panel stays in the page, so the button that controls it can point at it. */
+  hidden: boolean;
+  /** Whether the values differ from the saved default. */
+  canSave: boolean;
+  /** Whether the values differ from the usual ones. */
+  canReset: boolean;
+  /** Result of saving the values shown now; null when they have not been saved since a change. */
+  saveResult: "saved" | "failed" | null;
+  onSave: () => void;
+  onReset: () => void;
 }
 
 const fieldId = (spec: OptionSpec) => `opt-${spec.key}`;
@@ -69,7 +79,30 @@ function NumberInput({
 }
 
 /** Renders the options of a tool in a side panel; knows nothing about any specific tool. */
-export function OptionsForm({ specs, values, onChange }: Props) {
+export function OptionsForm({
+  specs,
+  values,
+  onChange,
+  hidden,
+  canSave,
+  canReset,
+  saveResult,
+  onSave,
+  onReset,
+}: Props) {
+  // A button that disables itself would drop the keyboard focus to the page: keep it here.
+  const actions = useRef<HTMLDivElement>(null);
+  const pressed = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (pressed.current?.disabled) actions.current?.focus();
+    pressed.current = null;
+  });
+
+  function press(event: MouseEvent<HTMLButtonElement>, action: () => void) {
+    if (document.activeElement === event.currentTarget) pressed.current = event.currentTarget;
+    action();
+  }
+
   if (specs.length === 0) return null;
 
   /** One control; `boxed` is the compact form inside a group row (label inside the box). */
@@ -141,7 +174,7 @@ export function OptionsForm({ specs, values, onChange }: Props) {
   }
 
   return (
-    <aside className="conv-options" aria-labelledby="conv-options-title">
+    <aside id="conv-options" className="conv-options" aria-labelledby="conv-options-title" hidden={hidden}>
       <h2 id="conv-options-title" className="conv-options-title">
         {t("convert.options")}
       </h2>
@@ -189,6 +222,31 @@ export function OptionsForm({ specs, values, onChange }: Props) {
             </fieldset>
           );
         })}
+      </div>
+      <div className="conv-options-actions" ref={actions} tabIndex={-1}>
+        <button
+          type="button"
+          className="btn"
+          disabled={!canSave}
+          onClick={(event) => press(event, onSave)}
+        >
+          {t(saveResult === "saved" ? "convert.savedDefault" : "convert.saveDefault")}
+        </button>
+        <button
+          type="button"
+          className="btn-quiet"
+          disabled={!canReset}
+          onClick={(event) => press(event, onReset)}
+        >
+          {t("convert.resetUsual")}
+        </button>
+        {/* Both regions are always there, so what appears in them is announced. */}
+        <span className="sr-only" role="status">
+          {saveResult === "saved" && t("convert.savedDefault")}
+        </span>
+        <div className="conv-save-error" role="alert">
+          {saveResult === "failed" && t("convert.saveFailed")}
+        </div>
       </div>
     </aside>
   );

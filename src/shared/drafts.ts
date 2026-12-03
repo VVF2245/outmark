@@ -11,9 +11,13 @@ export interface Draft {
   values: OptionValues;
 }
 
-/** An empty draft with the tool's default option values. */
-export function newDraft(tool: Pick<ToolDescriptor, "options">): Draft {
-  return { files: [], values: defaultValues(tool.options) };
+/** An empty draft. `values` are the options it starts with, such as the ones the user saved;
+ * without them, the tool's usual values. */
+export function newDraft(
+  tool: Pick<ToolDescriptor, "options">,
+  values: OptionValues = defaultValues(tool.options),
+): Draft {
+  return { files: [], values };
 }
 
 /** Adds files that are not in the draft yet (see `mergeFiles`). */

@@ -59,7 +59,7 @@ Choose the paper size, margins and font size, and get a PDF with the same typogr
 
 ### Yours to set up
 
-Pick a tool on the home screen. Your files and options stay there while you move around the app. The settings have the language (Spanish or English), the theme (light, dark or the system's) and the output folder.
+Pick a tool on the home screen. Your files and options stay there while you move around the app. The options are folded under Advanced settings, where you can save the current ones as your default (the page range is never saved) or go back to the usual values, which also forgets what you saved. The settings have the language (Spanish or English), the theme (light, dark or the system's) and the output folder.
 
 ### Honest about its limits
 
