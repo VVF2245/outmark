@@ -1,6 +1,7 @@
 //! Tauri shell: thin commands over [`jobs::JobManager`], and the composition root.
 
 mod jobs;
+mod launch;
 mod reveal;
 mod settings;
 
@@ -140,14 +141,23 @@ fn tools_config(app: &AppHandle) -> ToolsConfig {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // First plugin: a second process hands its arguments over and ends.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+        launch::forwarded(app, argv, cwd);
+    }));
+    let app = builder
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
+        .manage(launch::LaunchState::new())
         .setup(|app| {
             let sink = Arc::new(TauriSink(app.handle().clone()));
             let config = tools_config(app.handle());
             app.manage(JobManager::new(Registry::new(&config), sink));
             app.manage(config);
             app.manage(settings::SettingsStore::in_dir(&app.path().app_config_dir()?));
+            launch::start(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -163,8 +173,19 @@ pub fn run() {
             folder_exists,
             file_info,
             load_saved_options,
-            save_saved_options
+            save_saved_options,
+            launch::take_launch_actions,
+            launch::set_ui_language
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(|app, event| {
+        // The last window closed while a background conversion still runs: let it finish.
+        if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event
+            && launch::keep_running(app)
+        {
+            api.prevent_exit();
+        }
+    });
 }
