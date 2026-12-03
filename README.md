@@ -57,6 +57,18 @@ Choose the paper size, margins and font size, and get a PDF with the same typogr
 - Choose the destination folder, and jump to any result from the app
 - Existing files are never overwritten
 
+### Right-click menu (Windows)
+
+OutMark can add entries to the right-click menu of your files. The first time you open the app, it asks whether you want them; you can add or remove them later in Settings, under "Right-click menu".
+
+- **PDF files:** "Convert to Markdown with OutMark" and "Open in OutMark".
+- **Markdown files (`.md`, `.markdown`):** "Convert to PDF with OutMark" and "Open in OutMark".
+- **Convert** opens no window. The results are saved next to the original files, and a notification tells you when it is done. If a file has warnings or errors, OutMark opens on the Jobs screen with that batch.
+- **Open** shows the tool with the files in its list and your saved options. You click Convert. If OutMark is already open, it uses the same window.
+- **Several files:** select them all and use the entry once. They go together as a single batch. Files of the wrong type are skipped, and you are told. Explorer may hide the entries when more than 15 files are selected.
+- **Windows 11:** the entries are in "Show more options".
+- **Remove them before you delete the OutMark folder.** There is no installer, so the entries would stay in the menu, broken. Remove them in Settings. If you move the folder, open OutMark once and it fixes the path of the entries.
+
 ### Yours to set up
 
 Pick a tool on the home screen. Your files and options stay there while you move around the app. The options are folded under Advanced settings, where you can save the current ones as your default (the page range is never saved) or go back to the usual values, which also forgets what you saved. The settings have the language (Spanish or English), the theme (light, dark or the system's) and the output folder.

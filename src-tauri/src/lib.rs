@@ -4,6 +4,7 @@ mod jobs;
 mod launch;
 mod reveal;
 mod settings;
+mod shell_menu;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -157,6 +158,7 @@ pub fn run() {
             app.manage(JobManager::new(Registry::new(&config), sink));
             app.manage(config);
             app.manage(settings::SettingsStore::in_dir(&app.path().app_config_dir()?));
+            shell_menu::repair_at_startup(app.handle());
             launch::start(app.handle())?;
             Ok(())
         })
@@ -175,7 +177,12 @@ pub fn run() {
             load_saved_options,
             save_saved_options,
             launch::take_launch_actions,
-            launch::set_ui_language
+            launch::set_ui_language,
+            shell_menu::shell_menu_status,
+            shell_menu::shell_menu_add,
+            shell_menu::shell_menu_relabel,
+            shell_menu::shell_menu_remove,
+            shell_menu::shell_menu_set_asked
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

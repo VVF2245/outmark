@@ -16,6 +16,7 @@ import { formatSize } from "../../shared/format";
 import { currentLanguage, t, tn } from "../../shared/i18n";
 import { defaultValues, type OptionValues } from "../../shared/options";
 import { changedCount, sameSaved } from "../../shared/savedOptions";
+import type { Incoming } from "../../shared/launch";
 import { FileIcon, XIcon } from "../../shared/ui/icons";
 import { ScreenTitle } from "../../shared/ui/ScreenTitle";
 import { OutputFolderField } from "../output/OutputFolderField";
@@ -24,6 +25,7 @@ import { LastBatch } from "./LastBatch";
 import { OptionsForm } from "./OptionsForm";
 import { SheetIcon } from "./SheetIcon";
 import { useFileInfo } from "./useFileInfo";
+import { useIncomingFiles } from "./useIncomingFiles";
 import "./convert.css";
 
 interface Props {
@@ -43,6 +45,9 @@ interface Props {
   lastBatch: Job[];
   onStarted: (jobs: Job[]) => void;
   onOpenJobs: () => void;
+  /** Files that came from outside (the command line), waiting to be added like a drop. */
+  incoming?: Incoming;
+  onIncomingTaken: (id: number) => void;
 }
 
 /** Kept as data and translated while rendering, so it follows the language. */
@@ -89,6 +94,8 @@ export function ToolScreen({
   lastBatch,
   onStarted,
   onOpenJobs,
+  incoming,
+  onIncomingTaken,
 }: Props) {
   const [hovering, setHovering] = useState(false);
   const [rejected, setRejected] = useState<Rejected | null>(null);
@@ -132,6 +139,7 @@ export function ToolScreen({
   }
   const addPathsRef = useRef(addPaths);
   addPathsRef.current = addPaths;
+  useIncomingFiles(incoming, onIncomingTaken, addPaths);
 
   const browsingRef = useRef(false);
   async function browse() {

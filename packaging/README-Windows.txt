@@ -76,10 +76,37 @@ IF SOMETHING GOES WRONG
   Windows 11 already includes it.
 
 
+RIGHT-CLICK MENU
+----------------
+
+The first time you open OutMark, it asks whether you want to add it to the
+right-click menu. If you say no, you can add it later in Settings, under
+"Right-click menu".
+
+- On PDF files: "Convert to Markdown with OutMark" and "Open in OutMark".
+- On .md and .markdown files: "Convert to PDF with OutMark" and
+  "Open in OutMark".
+- In Windows 11 they are under "Show more options".
+- "Convert" opens no window: it saves the result next to the original and
+  tells you with a notification. If a file has warnings or errors,
+  OutMark opens on the "Jobs" screen.
+- "Open in OutMark" opens the tool with the files in its list. You click
+  "Convert".
+- You can select several files at once: they are converted together, as
+  a single batch. Explorer may hide the entries if you select more than
+  15 files.
+
+To remove it, go to Settings and click "Remove" under "Right-click menu".
+Do it BEFORE you delete the OutMark folder: otherwise the entries stay in
+the menu and do not work. If you move the folder, open OutMark once and
+it fixes the path of the entries.
+
+
 HOW TO UNINSTALL IT
 -------------------
 
-Delete the OutMark folder. It installs nothing else on your computer.
+If you added the right-click menu, remove it first (see above).
+Then delete the OutMark folder. It installs nothing else on your computer.
 
 
 MORE INFORMATION

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ToolScreen } from "../features/convert/ToolScreen";
 import { Home } from "../features/home/Home";
 import { JobsScreen } from "../features/jobs/JobsScreen";
 import { useJobs } from "../features/jobs/useJobs";
 import { useOutputFolder } from "../features/output/useOutputFolder";
+import { ShellMenuDialog } from "../features/shellmenu/ShellMenuDialog";
+import { useShellMenu } from "../features/shellmenu/useShellMenu";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { usePreferences } from "../features/settings/usePreferences";
 import { activeCounts, markSeen, unseenAlerts } from "../shared/alerts";
@@ -15,10 +17,13 @@ import {
   listTools,
   loadSavedOptions,
   saveSavedOptions,
+  onLaunchActions,
+  takeLaunchActions,
   toConversionError,
   type ConversionError,
   type ToolDescriptor,
 } from "../shared/ipc";
+import { addIncoming, planLaunch, takeIncoming, type IncomingByTool } from "../shared/launch";
 import { backTarget, initialNavigation, open, type Screen } from "../shared/navigation";
 import { defaultValues, type OptionValues } from "../shared/options";
 import { migrateLegacySaved } from "../shared/savedOptions";
@@ -39,6 +44,8 @@ export default function App() {
   // First of all: it sets the language that every `t()` of this render uses.
   const preferences = usePreferences();
   const [tools, setTools] = useState<ToolDescriptor[]>([]);
+  // Right-click menu: shared by the first-launch question and the settings.
+  const shellMenu = useShellMenu(tools, preferences.activeLanguage);
   const [navigation, setNavigation] = useState(initialNavigation);
   // kept as data and translated while rendering, so it follows the language
   const [loadError, setLoadError] = useState<ConversionError | null>(null);
@@ -94,6 +101,45 @@ export default function App() {
   }, []);
 
   const navigate = useCallback((screen: Screen) => setNavigation((now) => open(now, screen)), []);
+
+  // Files the command line left for each tool, until its screen takes them (its draft may not
+  // exist yet when they arrive).
+  const [incoming, setIncoming] = useState<IncomingByTool>({});
+  const deliveries = useRef(0);
+  useEffect(() => {
+    if (tools.length === 0) return;
+    const toolIds = new Set(tools.map((candidate) => candidate.id));
+    const apply = () =>
+      takeLaunchActions()
+        .then((actions) => {
+          const plan = planLaunch(actions, toolIds);
+          if (Object.keys(plan.files).length > 0) {
+            deliveries.current += 1;
+            const id = deliveries.current;
+            setIncoming((now) => addIncoming(now, plan.files, id));
+          }
+          if (plan.screen) navigate(plan.screen);
+        })
+        .catch(() => {
+          // nothing pending, or not running inside the desktop app
+        });
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    // listen first, then take: an event emitted before the listener existed is covered by the take
+    onLaunchActions(apply)
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {
+        // no events outside the desktop app
+      })
+      .then(apply);
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [tools, navigate]);
 
   const { screen } = navigation;
   const onJobs = screen.name === "jobs";
@@ -156,13 +202,16 @@ export default function App() {
               if (batch !== undefined) setLastBatches((all) => ({ ...all, [tool.id]: batch }));
             }}
             onOpenJobs={() => navigate({ name: "jobs" })}
+            incoming={incoming[tool.id]}
+            onIncomingTaken={(id) => setIncoming((now) => takeIncoming(now, tool.id, id))}
           />
         )}
         {screen.name === "jobs" && <JobsScreen jobs={jobs} tools={tools} onReplace={replaceAll} />}
         {screen.name === "settings" && (
-          <SettingsScreen preferences={preferences} output={output} version={version} />
+          <SettingsScreen preferences={preferences} output={output} shellMenu={shellMenu} version={version} />
         )}
       </main>
+      {shellMenu.asking && <ShellMenuDialog menu={shellMenu} />}
       <AppFooter version={version === null ? null : `v${version}`} />
     </div>
   );

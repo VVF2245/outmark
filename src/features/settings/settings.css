@@ -26,6 +26,11 @@
 .set-label { margin: 0; font-size: var(--text-base); font-weight: 600; }
 .set-help { margin: 2px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
 
+/* Right-click menu */
+.set-menu { display: flex; align-items: center; gap: var(--space-3); }
+.set-menu-state { font-size: var(--text-base); }
+.set-menu-error { margin: var(--space-2) 0 0; color: var(--err); font-size: var(--text-sm); overflow-wrap: anywhere; }
+
 /* About */
 .set-app { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .set-app-icon { flex: none; }
