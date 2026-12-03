@@ -327,6 +327,10 @@ fn page_furniture(pages: &[PageLines], margins: &[Vec<LineRef>]) -> Vec<Vec<bool
 /// search: they may go, and the final detection would see the rows around them joined. Taking
 /// them out can only join runs, never split one, because a run never holds such a line.
 ///
+/// A header of several lines right above a protected run (see `tables::header_start`) stays
+/// too, so a table that goes on over several pages keeps its header on each one; not when a
+/// running header with a page number would be part of it.
+///
 /// The lines of a margin group with a page number (see [`page_furniture`]) are left out of the
 /// search too, and never protected: a running header with a page number, right above a table,
 /// would become its first row. Only the lines still in a group count: if protecting other rows
@@ -342,10 +346,9 @@ fn protect_table_rows(
 ) {
     let (margin_needed, page_needed) = (margin_minimum(pages.len()), page_minimum(pages.len()));
     let page_lines: Vec<Vec<&Line>> = pages.iter().map(|page| page.lines.iter().collect()).collect();
-    let page_counts: Vec<Vec<usize>> = page_lines
-        .iter()
-        .map(|lines| tables::line_cells(lines).iter().map(Vec::len).collect())
-        .collect();
+    let page_cells: Vec<Vec<Vec<tables::Cell>>> = page_lines.iter().map(|lines| tables::line_cells(lines)).collect();
+    let page_counts: Vec<Vec<usize>> =
+        page_cells.iter().map(|cells| cells.iter().map(Vec::len).collect()).collect();
     let furniture = page_furniture(pages, margins);
     loop {
         // The final detection runs on the lines that remain once the groups are out, so the
@@ -371,12 +374,32 @@ fn protect_table_rows(
                 .collect();
             let searched_lines: Vec<&Line> = searched.iter().map(|&line| lines[line]).collect();
             let searched_counts: Vec<usize> = searched.iter().map(|&line| counts[line]).collect();
+            let mut stop = 0;
             for run in tables::row_runs(&searched_lines, &searched_counts, pitch) {
                 let rows = &searched[run];
                 if rows.len() >= tables::MIN_ROWS && !rows.iter().all(|&line| repeated[page_index][line]) {
                     for &line in rows {
                         keep[page_index][line] = true;
                     }
+                    // A header of several lines stays with the rows, unless a running header
+                    // with a page number is part of it. It is right above the run, or it is
+                    // the start of the run itself: its one-cell lines were left out of the
+                    // search, so its lines with several cells joined the rows below.
+                    let cells = &page_cells[page_index];
+                    let row_cells: Vec<Vec<tables::Cell>> = rows.iter().map(|&line| cells[line].clone()).collect();
+                    for k in 0..rows.len() {
+                        if k > 0 && rows[k] == rows[k - 1] + 1 {
+                            continue;
+                        }
+                        let header = tables::header_start(lines, cells, rows[k], stop, &row_cells[k..], pitch)
+                            .filter(|&start| k == 0 || start <= rows[0])
+                            .filter(|&start| !(start..rows[k]).any(|line| furniture[page_index][line]));
+                        for line in header.into_iter().flat_map(|start| start..rows[k]) {
+                            keep[page_index][line] = true;
+                        }
+                    }
+                    // the next header is never searched inside this table
+                    stop = rows[rows.len() - 1] + 1;
                 }
             }
         }
@@ -678,6 +701,23 @@ mod tests {
             (0..3).map(|i| row(n, &[("Office", 50.0), ("Phone", 250.0)], 300.0 - 12.0 * i as f32)).collect()
         });
         assert_eq!(removed(&doc).len(), 9);
+    }
+
+    #[test]
+    fn a_header_of_several_lines_stays_on_every_page() {
+        // the first row is far enough to start a run of its own, or close enough to join the
+        // header line with two cells once the one-cell line is out of the search
+        for first_row in [400.0, 406.0] {
+            let doc = pages(1, 4, |n| {
+                let mut lines =
+                    vec![row(n, &[("Name", 50.0), ("Total", 250.0)], 430.0), row(n, &[("hours", 255.0)], 418.0)];
+                lines.extend((0..3).map(|i| {
+                    row(n, &[(&word(n, i), 50.0), (&format!("{n}{i},00"), 250.0)], first_row - 12.0 * i as f32)
+                }));
+                lines
+            });
+            assert_eq!(removed(&doc), [], "first row at {first_row}");
+        }
     }
 
     #[test]

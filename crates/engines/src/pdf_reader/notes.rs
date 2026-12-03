@@ -41,7 +41,7 @@ const MAX_TITLE_PAGE_COUNT: usize = 3;
 /// Markdown has six heading levels.
 const MAX_HEADING_LEVEL: usize = 6;
 /// A line further than this many line pitches below the previous one starts a paragraph.
-const PARAGRAPH_GAP: f32 = 1.35;
+pub(super) const PARAGRAPH_GAP: f32 = 1.35;
 /// A heading line closer than this (in line heights) below the previous one is the same heading.
 const HEADING_WRAP_GAP: f32 = 1.4;
 /// A line indented by more than this many line heights starts a new paragraph.
@@ -65,8 +65,9 @@ const DEFAULT_PITCH: f32 = 1.2;
 
 /// Converts running text into a [`Document`].
 ///
-/// Warnings: `tableLowConfidence` for a table with missing cells, `tableCandidate` for a run of
-/// lines that looks like a table but was left as text, and `repeatedTextRemoved` (see
+/// Warnings: `tableLowConfidence` for a table with missing cells, `tableHeaderJoined` for a
+/// table whose header was joined from several lines, `tableCandidate` for a run of lines that
+/// looks like a table but was left as text, and `repeatedTextRemoved` (see
 /// [`RepeatedText::FirstOnly`]).
 pub fn notes_to_document(pages: &[PageLines], options: NoteOptions) -> (Document, Vec<ConversionWarning>) {
     let body = body_size(pages);
@@ -145,6 +146,9 @@ pub fn notes_to_document(pages: &[PageLines], options: NoteOptions) -> (Document
     let mut warnings: Vec<ConversionWarning> = repeated_warning.into_iter().collect();
     warnings.extend(
         placed.iter().filter(|(_, t)| t.low_confidence).map(|(_, t)| warning("tableLowConfidence", t.page)),
+    );
+    warnings.extend(
+        placed.iter().filter(|(_, t)| t.joined_header).map(|(_, t)| warning("tableHeaderJoined", t.page)),
     );
     warnings.extend(detection.candidates.iter().map(|page| warning("tableCandidate", *page)));
     (Document { blocks: builder.finish(), ..Default::default() }, warnings)

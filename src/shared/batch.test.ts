@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Job } from "./ipc/bindings/Job.ts";
-import { groupByBatch, hasWarnings, reportText, stableOrder, summarize, waitingJobs } from "./batch.ts";
+import { groupByBatch, hasWarnings, isInfo, reportText, stableOrder, summarize, waitingJobs } from "./batch.ts";
 
 function job(id: string, batch: string, status: Job["status"], input = `C:\\docs\\f${id}.pdf`): Job {
   return { id, toolId: "pdf_to_md", input, batch, createdAt: 0, status };
@@ -59,6 +59,11 @@ test("explanations do not count as warnings, and the counts add up to the total"
   assert.equal(s.succeeded, 2);
   assert.equal(s.withWarnings, 1);
   assert.equal(s.succeeded + s.withWarnings + s.failed + s.cancelled, s.total);
+});
+
+test("a joined table header only explains what was done; an unclear table is a warning", () => {
+  assert.equal(isInfo("tableHeaderJoined"), true);
+  assert.equal(isInfo("tableLowConfidence"), false);
 });
 
 test("a batch is finished when nothing is queued or running", () => {

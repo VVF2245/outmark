@@ -182,6 +182,7 @@ export const en: Record<string, string> = {
   "warning.repeatedTextRemoved": "Repeated lines removed: {detail}. Only the first appearance of each one was kept; if something is missing, choose another option in \"Repeated text\".",
   "warning.pageRendered": "Page {page} has a drawn diagram: a picture of the page was added.",
   "warning.tableLowConfidence": "The table on page {page} has empty cells or unclear columns: please check it.",
+  "warning.tableHeaderJoined": "The header of the table on page {page} had several lines and they were joined: please check it.",
   "warning.tableCandidate": "On page {page} there is text that looks like a table but was not recognized as one: it stays as text.",
   "warning.tableInSlide": "Slide {page} seems to contain a table; tables in slides are not converted and stay as text.",
   "warning.htmlIgnored": "HTML ignored: {detail}",

@@ -22,5 +22,7 @@ cargo run -p outmark-engines --example gen_fixtures
 - `table.typ`: a paragraph and a table with a header row and numeric cells (notes mode turns it into a Markdown table).
 - `repeated.typ`: ten pages with the same address and signature stamp, set above the bottom 12 % of the page, and an
   amount at the same place on every page that must never be removed.
+- `multiline-header.typ`: a table whose header cells take one to four lines. Typst writes it cell by cell,
+  so the reader sees the header lines column by column and joins them into one header row.
 
 Real PDFs for manual checks go in `fixtures/private/` (ignored by git).

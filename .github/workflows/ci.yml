@@ -8,7 +8,7 @@ name: ci
 # it is downloaded with a pinned checksum, used by the tests, and shipped next to the app.
 on:
   push:
-    branches: [main, "feat/**", "spikes/**"]
+    branches: [main, "feat/**", "fix/**", "spikes/**"]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
