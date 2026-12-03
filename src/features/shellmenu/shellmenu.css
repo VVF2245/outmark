@@ -1,0 +1,19 @@
+/* ---------- First-launch question about the right-click menu ---------- */
+
+.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
+
+.dlg {
+  margin: auto;
+  width: calc(100% - 2 * var(--space-4));
+  max-width: 420px;
+  padding: var(--space-5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.dlg-title { margin: 0; font-family: var(--font-title); font-size: var(--text-md); font-weight: 700; }
+.dlg-body { margin: var(--space-2) 0 0; color: var(--muted); line-height: 1.5; }
+.dlg-error { margin: var(--space-3) 0 0; color: var(--err); overflow-wrap: anywhere; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }

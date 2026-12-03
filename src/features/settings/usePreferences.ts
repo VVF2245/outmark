@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { setLanguage as setI18nLanguage, type Language } from "../../shared/i18n";
-import { setWindowTheme } from "../../shared/ipc";
+import { setUiLanguage, setWindowTheme } from "../../shared/ipc";
 import {
   isSystemLanguageSupported,
   loadLanguagePref,
@@ -48,6 +48,9 @@ const syncWindowTheme = createLatestRunner<ThemePref>((theme) =>
   setWindowTheme(theme === "system" ? null : theme),
 );
 
+// Same for the language Rust writes notifications in when no window is open.
+const syncUiLanguage = createLatestRunner<Language>(setUiLanguage);
+
 /**
  * Language and theme preferences. Call it once, first thing in App.
  *
@@ -76,6 +79,10 @@ export function usePreferences(): Preferences {
 
   useLayoutEffect(() => {
     document.documentElement.lang = activeLanguage;
+  }, [activeLanguage]);
+
+  useEffect(() => {
+    syncUiLanguage(activeLanguage);
   }, [activeLanguage]);
 
   useLayoutEffect(() => {

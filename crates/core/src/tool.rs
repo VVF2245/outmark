@@ -141,6 +141,19 @@ pub struct ConversionWarning {
     pub page: Option<u32>,
 }
 
+/// Codes of the warnings that only explain what was done (an automatic choice, a page drawn as
+/// an image...). A file that has nothing else is not "with warnings". The window keeps the same
+/// list as `INFO_CODES` in `src/shared/batch.ts`; a test keeps the two equal.
+pub const INFO_WARNING_CODES: &[&str] =
+    &["modeChosenNotes", "modeChosenSlides", "pageRendered", "tableHeaderJoined"];
+
+impl ConversionWarning {
+    /// `true` when the warning only explains what was done and needs no review.
+    pub fn is_info(&self) -> bool {
+        INFO_WARNING_CODES.contains(&self.code.as_str())
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -246,6 +259,28 @@ mod tests {
         assert_eq!(json["zeroLabel"], "pages.first");
         assert!(json.get("zero_label").is_none());
         assert_eq!(serde_json::from_value::<OptionKind>(json).unwrap(), kind);
+    }
+
+    fn warning(code: &str) -> ConversionWarning {
+        ConversionWarning { code: code.into(), detail: String::new(), page: None }
+    }
+
+    #[test]
+    fn only_the_listed_codes_are_informational() {
+        assert!(warning("pageRendered").is_info());
+        assert!(!warning("imageOmitted").is_info());
+    }
+
+    /// The window decides "with warnings" with its own copy of the list; both must match.
+    #[test]
+    fn info_codes_match_the_window_list() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/shared/batch.ts");
+        let source = std::fs::read_to_string(path).expect("src/shared/batch.ts is readable");
+        let after = source.split("const INFO_CODES").nth(1).expect("INFO_CODES is declared");
+        let list = after.split_once("= [").expect("INFO_CODES is a list").1;
+        let list = list.split_once(']').expect("the list is closed").0;
+        let codes: Vec<&str> = list.split('"').skip(1).step_by(2).collect();
+        assert_eq!(codes, INFO_WARNING_CODES);
     }
 
     #[test]

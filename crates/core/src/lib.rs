@@ -23,5 +23,5 @@ pub use file_info::FileInfo;
 pub use job::{Job, JobStatus};
 pub use tool::{
     CancelToken, ConversionOutcome, ConversionReport, ConversionRequest, ConversionWarning,
-    NoProgress, OptionChoice, OptionKind, OptionSpec, OptionValue, Progress, Tool, ToolCategory, ToolDescriptor,
+    INFO_WARNING_CODES, NoProgress, OptionChoice, OptionKind, OptionSpec, OptionValue, Progress, Tool, ToolCategory, ToolDescriptor,
 };

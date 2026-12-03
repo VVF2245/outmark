@@ -5,7 +5,14 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { ConversionError, ConversionRequest, FileInfo, Job, ToolDescriptor } from "./types";
+import type {
+  ConversionError,
+  ConversionRequest,
+  FileInfo,
+  Job,
+  OptionValue,
+  ToolDescriptor,
+} from "./types";
 
 export type * from "./types";
 
@@ -26,6 +33,14 @@ export const retryJob = (id: string) => invoke<Job[]>("retry_job", { id });
 
 /** Removes the finished jobs; returns the full list of jobs. */
 export const clearFinished = () => invoke<Job[]>("clear_finished");
+
+/** The tool's usual option values with the valid saved default ones on top. */
+export const loadSavedOptions = (toolId: string) =>
+  invoke<Record<string, OptionValue>>("load_saved_options", { toolId });
+
+/** Remembers `values` as the tool's default options; the usual values forget what was saved. */
+export const saveSavedOptions = (toolId: string, values: Record<string, OptionValue>) =>
+  invoke<void>("save_saved_options", { toolId, values });
 
 /** Called on every job state change. */
 export const onJobUpdated = (callback: (job: Job) => void): Promise<UnlistenFn> =>
@@ -89,6 +104,53 @@ export async function pickFolder(title: string): Promise<string | null> {
   const chosen = await open({ directory: true, multiple: false, title });
   return chosen ?? null;
 }
+
+/**
+ * What a launch from the command line asks the window to do. Written by hand: the Rust enum
+ * is not exported by ts-rs. `open` shows the tool and adds the files (the window filters them
+ * by type); `jobs` shows the Jobs screen.
+ */
+export type LaunchAction =
+  | { kind: "open"; toolId: string; files: string[] }
+  | { kind: "jobs"; batches: string[] };
+
+/** Takes (and forgets) the actions the command line left for the window. */
+export const takeLaunchActions = () => invoke<LaunchAction[]>("take_launch_actions");
+
+/** Called when new launch actions are waiting; the callback then calls `takeLaunchActions`. */
+export const onLaunchActions = (callback: () => void): Promise<UnlistenFn> =>
+  listen("launch-actions", () => callback());
+
+/** Tells Rust the language the window shows, so notifications written without it match. */
+export const setUiLanguage = (language: "es" | "en") => invoke<void>("set_ui_language", { language });
+
+/** Whether the right-click menu entries can exist here, are in the registry, and were asked about. */
+export interface ShellMenuStatus {
+  available: boolean;
+  installed: boolean;
+  asked: boolean;
+}
+
+/** Texts of the menu entries, already translated: `convert` is by tool id. */
+export interface ShellMenuLabels {
+  open: string;
+  convert: Record<string, string>;
+}
+
+export const shellMenuStatus = () => invoke<ShellMenuStatus>("shell_menu_status");
+
+/** Adds the entries (or points them all at this copy); counts as answering the question. */
+export const shellMenuAdd = (labels: ShellMenuLabels) =>
+  invoke<ShellMenuStatus>("shell_menu_add", { labels });
+
+/** Changes only the texts of the entries that exist; what they run stays. */
+export const shellMenuRelabel = (labels: ShellMenuLabels) =>
+  invoke<ShellMenuStatus>("shell_menu_relabel", { labels });
+
+export const shellMenuRemove = () => invoke<ShellMenuStatus>("shell_menu_remove");
+
+/** Remembers that the first-launch question was answered "not now". */
+export const shellMenuSetAsked = () => invoke<void>("shell_menu_set_asked");
 
 /** Commands reject with the serialized `ConversionError`. */
 export function toConversionError(reason: unknown): ConversionError {

@@ -1,11 +1,15 @@
 //! Tauri shell: thin commands over [`jobs::JobManager`], and the composition root.
 
 mod jobs;
+mod launch;
 mod reveal;
+mod settings;
+mod shell_menu;
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use outmark_core::{ConversionError, ConversionRequest, FileInfo, Job, ToolDescriptor};
+use outmark_core::{ConversionError, ConversionRequest, FileInfo, Job, OptionValue, ToolDescriptor};
 use outmark_tools::{Registry, ToolsConfig};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -87,6 +91,37 @@ fn file_info(config: State<'_, ToolsConfig>, path: String) -> FileInfo {
     outmark_tools::file_info(std::path::Path::new(&path), &config)
 }
 
+/// The tool with this id, or an internal error for an id the app does not have.
+fn find_tool(jobs: &JobManager, tool_id: &str) -> Result<ToolDescriptor, ConversionError> {
+    jobs.tools().into_iter().find(|tool| tool.id == tool_id).ok_or_else(|| {
+        ConversionError::Internal { message: format!("unknown tool: {tool_id}") }
+    })
+}
+
+/// The tool's usual option values with the valid saved default ones on top.
+#[tauri::command]
+fn load_saved_options(
+    jobs: State<'_, JobManager>,
+    settings: State<'_, settings::SettingsStore>,
+    tool_id: String,
+) -> Result<BTreeMap<String, OptionValue>, ConversionError> {
+    Ok(settings.saved_options(&find_tool(&jobs, &tool_id)?))
+}
+
+/// Remembers `values` as the tool's default options (or forgets them when they are the usual ones).
+#[tauri::command]
+fn save_saved_options(
+    jobs: State<'_, JobManager>,
+    settings: State<'_, settings::SettingsStore>,
+    tool_id: String,
+    values: BTreeMap<String, OptionValue>,
+) -> Result<(), ConversionError> {
+    let tool = find_tool(&jobs, &tool_id)?;
+    settings
+        .save_options(&tool, &values)
+        .map_err(|e| ConversionError::Internal { message: e.to_string() })
+}
+
 /// Where the tools look for the PDFium library: the packaged resource folder of the app
 /// first, then the usual places next to the executable (see `ToolsConfig::new`).
 fn tools_config(app: &AppHandle) -> ToolsConfig {
@@ -107,13 +142,24 @@ fn tools_config(app: &AppHandle) -> ToolsConfig {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // First plugin: a second process hands its arguments over and ends.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+        launch::forwarded(app, argv, cwd);
+    }));
+    let app = builder
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
+        .manage(launch::LaunchState::new())
         .setup(|app| {
             let sink = Arc::new(TauriSink(app.handle().clone()));
             let config = tools_config(app.handle());
             app.manage(JobManager::new(Registry::new(&config), sink));
             app.manage(config);
+            app.manage(settings::SettingsStore::in_dir(&app.path().app_config_dir()?));
+            shell_menu::repair_at_startup(app.handle());
+            launch::start(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -127,8 +173,26 @@ pub fn run() {
             default_output_dir,
             reveal_in_folder,
             folder_exists,
-            file_info
+            file_info,
+            load_saved_options,
+            save_saved_options,
+            launch::take_launch_actions,
+            launch::set_ui_language,
+            shell_menu::shell_menu_status,
+            shell_menu::shell_menu_add,
+            shell_menu::shell_menu_relabel,
+            shell_menu::shell_menu_remove,
+            shell_menu::shell_menu_set_asked
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(|app, event| {
+        // The last window closed while a background conversion still runs: let it finish.
+        if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event
+            && launch::keep_running(app)
+        {
+            api.prevent_exit();
+        }
+    });
 }

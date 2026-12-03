@@ -74,10 +74,36 @@ SI ALGO NO VA BIEN
   Windows 11 ya lo trae.
 
 
+MENÚ DEL CLIC DERECHO
+---------------------
+
+La primera vez que abres OutMark pregunta si quieres añadir al menú del
+clic derecho un submenú "OutMark". Si dices que no, puedes añadirlo
+después en Configuración, en "Clic derecho".
+
+- En los PDF: "Abrir en OutMark" y "Convertir a Markdown".
+- En los .md y .markdown: "Abrir en OutMark" y "Convertir a PDF".
+- En Windows 11 sale en "Mostrar más opciones".
+- "Convertir" no abre ninguna ventana: guarda el resultado junto al
+  original y avisa con una notificación. Si algún fichero tiene avisos o
+  errores, se abre OutMark en "Trabajos".
+- "Abrir en OutMark" abre la herramienta con los ficheros en la lista.
+  Tú pulsas "Convertir".
+- Puedes elegir varios ficheros a la vez: se convierten juntos, como un
+  solo lote. El explorador puede ocultar el submenú si eliges más de
+  15 ficheros.
+
+Para quitarlo, entra en Configuración y pulsa "Quitar" en "Clic derecho".
+Hazlo ANTES de borrar la carpeta de OutMark: si no, las entradas se quedan
+en el menú sin funcionar. Si mueves la carpeta, abre OutMark una vez y
+corrige la ruta de las entradas.
+
+
 PARA DESINSTALARLO
 ------------------
 
-Borra la carpeta de OutMark. No instala nada más en tu ordenador.
+Si añadiste el menú del clic derecho, quítalo antes (ver arriba).
+Después borra la carpeta de OutMark. No instala nada más en tu ordenador.
 
 
 MÁS INFORMACIÓN

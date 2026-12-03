@@ -6,12 +6,14 @@ import { ScreenTitle } from "../../shared/ui/ScreenTitle";
 import { OutputFolderField } from "../output/OutputFolderField";
 import type { OutputFolder } from "../output/useOutputFolder";
 import { Segments, type SegmentOption } from "./Segments";
+import type { ShellMenu } from "../shellmenu/useShellMenu";
 import type { Preferences } from "./usePreferences";
 import "./settings.css";
 
 interface Props {
   preferences: Preferences;
   output: OutputFolder;
+  shellMenu: ShellMenu;
   /** App version without the "v", such as "0.1.0"; null while unknown. */
   version: string | null;
 }
@@ -59,7 +61,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function SettingsScreen({ preferences, output, version }: Props) {
+export function SettingsScreen({ preferences, output, shellMenu, version }: Props) {
   const { language, theme, activeLanguage, systemLanguageSupported } = preferences;
   const repositoryId = useId();
   const repositoryHelpId = `${repositoryId}-help`;
@@ -74,6 +76,9 @@ export function SettingsScreen({ preferences, output, version }: Props) {
     { value: "light", label: t("settings.theme.light") },
     { value: "dark", label: t("settings.theme.dark") },
   ];
+
+  const menuStatus = shellMenu.status;
+  const menuError = shellMenu.error();
 
   const languageName = t(`language.${activeLanguage}`);
   const languageHelp =
@@ -124,6 +129,35 @@ export function SettingsScreen({ preferences, output, version }: Props) {
             )}
           </Row>
         </Section>
+
+        {menuStatus?.available && (
+          <Section title={t("settings.menu")}>
+            <Row label={t("settings.menu.label")} help={t("settings.menu.help")}>
+              {({ labelId, helpId }) => (
+                <div role="group" aria-labelledby={labelId} aria-describedby={helpId}>
+                  <div className="set-menu">
+                    <span className="set-menu-state" role="status">
+                      {menuStatus.installed ? t("settings.menu.on") : t("settings.menu.off")}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      onClick={menuStatus.installed ? shellMenu.remove : shellMenu.add}
+                      disabled={shellMenu.busy}
+                    >
+                      {menuStatus.installed ? t("settings.menu.remove") : t("settings.menu.add")}
+                    </button>
+                  </div>
+                  <div role="alert">
+                    {menuError !== null && (
+                      <p className="set-menu-error">{`${t("settings.menu.failed")}: ${menuError}`}</p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </Row>
+          </Section>
+        )}
 
         <Section title={t("settings.about")}>
           <div className="set-row">
