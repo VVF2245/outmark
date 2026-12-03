@@ -46,7 +46,7 @@ fn assert_size(actual: f32, expected: f32) {
 #[test]
 fn committed_pdfs_match_their_typst_sources() {
     let Some(location) = test_support::pdfium() else { return };
-    for name in ["slides", "notes", "twocol", "table", "clauses", "images", "diagram", "repeated"] {
+    for name in ["slides", "notes", "twocol", "table", "clauses", "images", "diagram", "repeated", "multiline-header"] {
         let source = std::fs::read_to_string(fixtures_dir().join(format!("{name}.typ"))).unwrap();
         let fresh = compile_typst(&source, super::images::fixture_assets()).expect("fixture source compiles");
         let committed = lines_of(&location, PdfSource::Path(&fixtures_dir().join(format!("{name}.pdf"))));
@@ -753,6 +753,26 @@ fn a_table_is_read_as_a_markdown_table() {
         assert!(text.contains(cell), "{cell} missing: {text}");
     }
     assert_golden("table.expected.md", &text);
+}
+
+#[test]
+fn a_header_of_several_lines_is_joined_and_reported() {
+    use crate::markdown_writer::to_markdown;
+    use crate::pdf_reader::notes::{NoteOptions, notes_to_document};
+
+    let Some(pages) = read("multiline-header.pdf") else { return };
+    // the header cells are read column by column: they would be loose paragraphs otherwise
+    let lines: Vec<&str> = pages[0].lines.iter().map(|l| l.text.as_str()).collect();
+    let factor = lines.iter().position(|l| l.starts_with("Factor")).expect("a header line");
+    assert_eq!(lines[factor - 1], "previstas", "{lines:?}");
+
+    let (document, warnings) = notes_to_document(&pages, NoteOptions::default());
+    let codes: Vec<(&str, Option<u32>)> = warnings.iter().map(|w| (w.code.as_str(), w.page)).collect();
+    assert_eq!(codes, [("tableHeaderJoined", Some(1))]);
+    let text = to_markdown(&document, "multiline_header_images").text;
+    assert!(text.contains("| Puesto | Horas previstas | Factor | Horas base previstas totales |"), "{text}");
+    assert!(text.contains("| COORDINACIÓN DEL EQUIPO | 120,00 | 1,50 | 180,00 |"), "{text}");
+    assert_golden("multiline-header.expected.md", &text);
 }
 
 #[test]

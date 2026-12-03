@@ -183,6 +183,7 @@ export const es: Record<string, string> = {
   "warning.repeatedTextRemoved": "Líneas repetidas quitadas: {detail}. Solo se ha dejado la primera aparición de cada una; si falta algo, elige otra opción en «Texto repetido».",
   "warning.pageRendered": "La página {page} lleva un diagrama dibujado: se ha añadido una imagen de la página.",
   "warning.tableLowConfidence": "La tabla de la página {page} tiene celdas vacías o columnas poco claras: revísala.",
+  "warning.tableHeaderJoined": "La cabecera de la tabla de la página {page} tenía varias líneas y se han juntado: revísala.",
   "warning.tableCandidate": "En la página {page} hay texto que parece una tabla pero no se ha reconocido como tal: queda como texto.",
   "warning.tableInSlide": "La diapositiva {page} parece contener una tabla; en diapositivas las tablas no se convierten y quedan como texto.",
   "warning.htmlIgnored": "HTML ignorado: {detail}",

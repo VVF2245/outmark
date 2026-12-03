@@ -69,7 +69,7 @@ Reading structure from a PDF is heuristic, so OutMark tells you what it could no
 
 - **No OCR:** scanned or handwritten PDFs have no text to extract.
 - **Formatting:** bold and italic are not kept when reading a PDF.
-- **Tables:** merged cells, multi-line cells and tables that cross a page are not understood. Tables on slides stay as text, with a warning.
+- **Tables:** merged cells, cells with several lines in the body of a table and tables that cross a page are not understood. A header whose cells take several lines is joined, and the report says so to let you check it. Tables on slides stay as text, with a warning.
 - **Images:** they are placed after the text of their page, not at their exact position. Some figures embedded by LaTeX are not found.
 - **Columns:** Markdown has no columns, so multi-column text becomes a single column in reading order. This is checked with LaTeX and official gazette PDFs, not with Word or InDesign files.
 - **Unsigned builds:** Windows and macOS show a security warning the first time you open the app.
