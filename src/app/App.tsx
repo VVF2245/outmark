@@ -13,12 +13,15 @@ import { t, tn } from "../shared/i18n";
 import {
   appVersion,
   listTools,
+  loadSavedOptions,
+  saveSavedOptions,
   toConversionError,
   type ConversionError,
   type ToolDescriptor,
 } from "../shared/ipc";
 import { backTarget, initialNavigation, open, type Screen } from "../shared/navigation";
-import { loadSaved } from "../shared/savedOptions";
+import { defaultValues, type OptionValues } from "../shared/options";
+import { migrateLegacySaved } from "../shared/savedOptions";
 import { browserStore } from "../shared/store";
 import { AppFooter } from "./AppFooter";
 import { AppHeader, type HeaderAlert } from "./AppHeader";
@@ -48,6 +51,8 @@ export default function App() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   // Whether the advanced settings are unfolded: one choice for all tools, closed on every launch.
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  // The default options each tool has saved; null until they are loaded.
+  const [saved, setSaved] = useState<Record<string, OptionValues> | null>(null);
   // Only the id of each tool's last batch: its jobs are read from `jobs`, which is up to date.
   const [lastBatches, setLastBatches] = useState<Record<string, string>>({});
   // Ids of the finished jobs the user has had on the Jobs screen.
@@ -55,13 +60,37 @@ export default function App() {
 
   useEffect(() => {
     listTools()
-      .then(setTools)
+      .then(async (list) => {
+        setTools(list);
+        // values that older versions kept in the browser storage move to the settings file
+        await migrateLegacySaved(browserStore(), list.map((tool) => tool.id), saveSavedOptions);
+        const entries = await Promise.all(
+          list.map(
+            async (tool) =>
+              // the usual values when the saved ones cannot be read: the tool still works
+              [tool.id, await loadSavedOptions(tool.id).catch(() => defaultValues(tool.options))] as const,
+          ),
+        );
+        setSaved(Object.fromEntries(entries));
+      })
       .catch((reason) => setLoadError(toConversionError(reason)));
     appVersion()
       .then(setVersion)
       .catch(() => {
         // only shown as information: the app works without it
       });
+  }, []);
+
+  /** Saves `values` as the tool's default and reads back what was kept; false when it failed. */
+  const saveDefault = useCallback(async (toolId: string, values: OptionValues) => {
+    try {
+      await saveSavedOptions(toolId, values);
+      const now = await loadSavedOptions(toolId);
+      setSaved((all) => ({ ...all, [toolId]: now }));
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
 
   const navigate = useCallback((screen: Screen) => setNavigation((now) => open(now, screen)), []);
@@ -76,10 +105,11 @@ export default function App() {
 
   const tool = findTool(screen, tools);
   const draft = tool && drafts[tool.id];
-  // The first visit to a tool creates its draft, with the saved default applied. Setting state
-  // while rendering makes React render again at once, so the storage is read once per tool.
-  if (tool && !draft) {
-    const first = newDraft(tool, loadSaved(browserStore(), tool));
+  const toolSaved = tool && saved ? saved[tool.id] : undefined;
+  // The first visit to a tool creates its draft, with the saved default applied once those are
+  // loaded. Setting state while rendering makes React render again at once.
+  if (tool && toolSaved && !draft) {
+    const first = newDraft(tool, toolSaved);
     setDrafts((all) => ({ ...all, [tool.id]: first }));
   }
   const backTool = findTool(backTarget(navigation), tools);
@@ -109,10 +139,12 @@ export default function App() {
         {screen.name === "home" && (
           <Home tools={tools} onOpenTool={(id) => navigate({ name: "tool", id })} />
         )}
-        {tool && draft && (
+        {tool && draft && toolSaved && (
           <ToolScreen
             tool={tool}
             draft={draft}
+            saved={toolSaved}
+            onSaveDefault={(values) => saveDefault(tool.id, values)}
             onDraft={(update) => setDrafts((all) => ({ ...all, [tool.id]: update(all[tool.id]) }))}
             advancedOpen={advancedOpen}
             onToggleAdvanced={() => setAdvancedOpen((now) => !now)}

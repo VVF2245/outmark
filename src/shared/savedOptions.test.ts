@@ -4,7 +4,8 @@ import { test } from "node:test";
 import type { OptionKind } from "./ipc/bindings/OptionKind.ts";
 import type { OptionSpec } from "./ipc/bindings/OptionSpec.ts";
 import type { KeyValueStore } from "./output.ts";
-import { changedCount, loadSaved, sameSaved, saveOptions } from "./savedOptions.ts";
+import type { OptionValues } from "./options.ts";
+import { changedCount, migrateLegacySaved, sameSaved } from "./savedOptions.ts";
 
 function memoryStore(): KeyValueStore & { map: Map<string, string> } {
   const map = new Map<string, string>();
@@ -45,95 +46,86 @@ const tool = {
   ],
 };
 
-const KEY = "outmark.options.sampleTool";
 const usual = { mode: "auto", size: 12, limit: 0, images: true, firstPage: 0 };
 
-function storeWith(text: string) {
-  const store = memoryStore();
-  store.map.set(KEY, text);
-  return store;
+const KEY = (id: string) => `outmark.options.${id}`;
+
+/** A `save` that records what it receives; `failing` ids reject. */
+function recorder(failing: string[] = []) {
+  const calls: [string, OptionValues][] = [];
+  const save = async (id: string, values: OptionValues) => {
+    if (failing.includes(id)) throw new Error("disk full");
+    calls.push([id, values]);
+  };
+  return { calls, save };
 }
 
-const load = (saved: unknown) => loadSaved(storeWith(JSON.stringify(saved)), tool);
-
-test("loadSaved gives the usual values when nothing is saved", () => {
-  assert.deepEqual(loadSaved(memoryStore(), tool), usual);
+test("migrateLegacySaved sends the saved object and removes the key afterwards", async () => {
+  const store = memoryStore();
+  store.map.set(KEY("a"), '{"mode":"manual","size":15}');
+  const { calls, save } = recorder();
+  await migrateLegacySaved(store, ["a"], save);
+  assert.deepEqual(calls, [["a", { mode: "manual", size: 15 }]]);
+  assert.equal(store.map.has(KEY("a")), false);
 });
 
-test("loadSaved applies the valid saved values", () => {
-  const saved = { mode: "manual", size: 20, limit: 5, images: false };
-  assert.deepEqual(load(saved), { ...usual, ...saved });
-  assert.deepEqual(load({ size: 10 }), { ...usual, size: 10 });
+test("migrateLegacySaved leaves tools without a saved value alone", async () => {
+  const store = memoryStore();
+  store.map.set("outmark.other", "keep");
+  const { calls, save } = recorder();
+  await migrateLegacySaved(store, ["a", "b"], save);
+  assert.deepEqual(calls, []);
+  assert.deepEqual([...store.map.keys()], ["outmark.other"]);
 });
 
-test("loadSaved accepts 0 only for a number with a zero label", () => {
-  assert.equal(load({ limit: 0 }).limit, 0);
-  assert.equal(load({ size: 0 }).size, 12);
-});
-
-test("loadSaved ignores values of the wrong type", () => {
-  assert.deepEqual(load({ mode: 1, size: "15", limit: true, images: "false" }), usual);
-  assert.deepEqual(load({ mode: null, size: null, limit: [7], images: 0 }), usual);
-});
-
-test("loadSaved ignores unknown options and unknown choices", () => {
-  assert.deepEqual(load({ gone: 3, mode: "removed" }), usual);
-});
-
-test("loadSaved ignores numbers out of range or not finite", () => {
-  assert.deepEqual(load({ size: 9, limit: 51 }), usual);
-  assert.deepEqual(load({ size: 21, limit: 4 }), usual);
-  assert.deepEqual(loadSaved(storeWith('{"size":1e999}'), tool), usual);
-  // between two steps
-  assert.deepEqual(load({ size: 14.5 }), usual);
-});
-
-test("loadSaved keeps the valid values next to the invalid ones", () => {
-  assert.deepEqual(load({ mode: "removed", size: 15 }), { ...usual, size: 15 });
-});
-
-test("loadSaved ignores a saved perFile option", () => {
-  assert.deepEqual(load({ firstPage: 3 }), usual);
-});
-
-test("loadSaved ignores broken JSON and JSON that is not an object", () => {
+test("migrateLegacySaved only removes a value that is not an object", async () => {
   for (const text of ["", "{", "not json", "[]", '["manual"]', "null", "7", '"manual"', "true"]) {
-    assert.deepEqual(loadSaved(storeWith(text), tool), usual, text);
+    const store = memoryStore();
+    store.map.set(KEY("a"), text);
+    const { calls, save } = recorder();
+    await migrateLegacySaved(store, ["a"], save);
+    assert.deepEqual(calls, [], text);
+    assert.equal(store.map.has(KEY("a")), false, text);
   }
 });
 
-test("loadSaved never throws: failing or missing storage means usual values", () => {
-  assert.deepEqual(loadSaved(throwingStore, tool), usual);
-  assert.deepEqual(loadSaved(undefined, tool), usual);
-});
-
-test("saveOptions writes every option except the perFile ones under the tool's key", () => {
+test("migrateLegacySaved sends only plain values", async () => {
   const store = memoryStore();
-  assert.equal(saveOptions(store, tool, { ...usual, size: 15, firstPage: 4, gone: 1 }), true);
-  assert.deepEqual([...store.map.keys()], [KEY]);
-  assert.deepEqual(JSON.parse(store.map.get(KEY)!), { mode: "auto", size: 15, limit: 0, images: true });
+  store.map.set(KEY("a"), '{"mode":null,"size":1e999,"nested":{"a":1},"list":[1],"images":false,"limit":5}');
+  const { calls, save } = recorder();
+  await migrateLegacySaved(store, ["a"], save);
+  assert.deepEqual(calls, [["a", { images: false, limit: 5 }]]);
 });
 
-test("saveOptions removes the key when the values are the usual ones", () => {
-  const store = storeWith('{"size":15}');
-  assert.equal(saveOptions(store, tool, { ...usual, firstPage: 4 }), true);
-  assert.equal(store.map.has(KEY), false);
-});
-
-test("saveOptions returns false when the storage fails or is missing", () => {
-  const full: KeyValueStore = { ...memoryStore(), setItem: throwingStore.setItem };
-  assert.equal(saveOptions(full, tool, { ...usual, size: 15 }), false);
-  assert.equal(saveOptions(throwingStore, tool, usual), false);
-  assert.equal(saveOptions(undefined, tool, { ...usual, size: 15 }), false);
-  assert.equal(saveOptions(undefined, tool, usual), false);
-});
-
-test("saved options come back on load, without the perFile ones", () => {
+test("migrateLegacySaved removes an object with nothing to send without saving", async () => {
   const store = memoryStore();
-  const values = { mode: "manual", size: 18, limit: 30, images: false, firstPage: 7 };
-  saveOptions(store, tool, values);
-  assert.deepEqual(loadSaved(store, tool), { ...values, firstPage: 0 });
-  assert.deepEqual(loadSaved(store, { ...tool, id: "otherTool" }), usual);
+  store.map.set(KEY("a"), '{"mode":null}');
+  store.map.set(KEY("b"), "{}");
+  const { calls, save } = recorder();
+  await migrateLegacySaved(store, ["a", "b"], save);
+  assert.deepEqual(calls, []);
+  assert.equal(store.map.size, 0);
+});
+
+test("migrateLegacySaved keeps the key when the save fails and goes on with the others", async () => {
+  const store = memoryStore();
+  store.map.set(KEY("a"), '{"size":15}');
+  store.map.set(KEY("b"), '{"size":16}');
+  const { calls, save } = recorder(["a"]);
+  await migrateLegacySaved(store, ["a", "b"], save);
+  assert.deepEqual(calls, [["b", { size: 16 }]]);
+  assert.equal(store.map.has(KEY("a")), true);
+  assert.equal(store.map.has(KEY("b")), false);
+});
+
+test("migrateLegacySaved never throws: failing or missing storage", async () => {
+  const { calls, save } = recorder();
+  await migrateLegacySaved(throwingStore, ["a"], save);
+  await migrateLegacySaved(undefined, ["a"], save);
+  const removalFails = memoryStore();
+  removalFails.map.set(KEY("a"), '{"size":15}');
+  await migrateLegacySaved({ ...removalFails, removeItem: throwingStore.removeItem }, ["a"], save);
+  assert.equal(calls.length, 1);
 });
 
 test("changedCount counts the options that differ, perFile included", () => {

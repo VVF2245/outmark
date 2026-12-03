@@ -5,7 +5,14 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { ConversionError, ConversionRequest, FileInfo, Job, ToolDescriptor } from "./types";
+import type {
+  ConversionError,
+  ConversionRequest,
+  FileInfo,
+  Job,
+  OptionValue,
+  ToolDescriptor,
+} from "./types";
 
 export type * from "./types";
 
@@ -26,6 +33,14 @@ export const retryJob = (id: string) => invoke<Job[]>("retry_job", { id });
 
 /** Removes the finished jobs; returns the full list of jobs. */
 export const clearFinished = () => invoke<Job[]>("clear_finished");
+
+/** The tool's usual option values with the valid saved default ones on top. */
+export const loadSavedOptions = (toolId: string) =>
+  invoke<Record<string, OptionValue>>("load_saved_options", { toolId });
+
+/** Remembers `values` as the tool's default options; the usual values forget what was saved. */
+export const saveSavedOptions = (toolId: string, values: Record<string, OptionValue>) =>
+  invoke<void>("save_saved_options", { toolId, values });
 
 /** Called on every job state change. */
 export const onJobUpdated = (callback: (job: Job) => void): Promise<UnlistenFn> =>

@@ -15,8 +15,7 @@ import { baseName, extensionOf, splitAccepted } from "../../shared/files";
 import { formatSize } from "../../shared/format";
 import { currentLanguage, t, tn } from "../../shared/i18n";
 import { defaultValues, type OptionValues } from "../../shared/options";
-import { changedCount, loadSaved, sameSaved, saveOptions } from "../../shared/savedOptions";
-import { browserStore } from "../../shared/store";
+import { changedCount, sameSaved } from "../../shared/savedOptions";
 import { FileIcon, XIcon } from "../../shared/ui/icons";
 import { ScreenTitle } from "../../shared/ui/ScreenTitle";
 import { OutputFolderField } from "../output/OutputFolderField";
@@ -30,6 +29,10 @@ import "./convert.css";
 interface Props {
   tool: ToolDescriptor;
   draft: Draft;
+  /** The default options saved for this tool (the usual values for what was never saved). */
+  saved: OptionValues;
+  /** Saves `values` as the tool's default (the usual ones forget it); false when it failed. */
+  onSaveDefault: (values: OptionValues) => Promise<boolean>;
   /** Functional update, because answers can arrive late. Stable identity is NOT guaranteed. */
   onDraft: (update: (draft: Draft) => Draft) => void;
   /** Whether the options panel is unfolded. App keeps it, so it survives screen changes. */
@@ -77,6 +80,8 @@ function InfoCell({
 export function ToolScreen({
   tool,
   draft,
+  saved,
+  onSaveDefault,
   onDraft,
   advancedOpen,
   onToggleAdvanced,
@@ -95,8 +100,6 @@ export function ToolScreen({
   const infos = useFileInfo(files);
   const showPages = tool.inputs.includes("pdf");
 
-  // What is saved as default now; read again after each save.
-  const [saved, setSaved] = useState(() => loadSaved(browserStore(), tool));
   // Result of the last save, tied to the values it was for: any later change drops the message.
   const [saveResult, setSaveResult] = useState<{ values: OptionValues; ok: boolean } | null>(null);
   const hasOptions = tool.options.length > 0;
@@ -215,22 +218,18 @@ export function ToolScreen({
     latest.current.onDraft((d) => removeFiles(d, sent));
   }
 
-  function saveDefault() {
-    const store = browserStore();
-    const ok = saveOptions(store, tool, values);
-    if (ok) setSaved(loadSaved(store, tool));
-    setSaveResult({ values, ok });
+  async function saveDefault() {
+    const ok = await onSaveDefault(values);
+    if (mounted.current) setSaveResult({ values, ok });
   }
 
   /** The usual values, page range included, and the saved default is forgotten at once. */
-  function resetUsual() {
+  async function resetUsual() {
     const usual = defaultValues(tool.options);
-    const store = browserStore();
-    // saving the usual values removes what was saved
-    const ok = saveOptions(store, tool, usual);
-    if (ok) setSaved(usual);
-    setSaveResult(ok ? null : { values: usual, ok });
     onDraft((current) => ({ ...current, values: usual }));
+    // saving the usual values removes what was saved
+    const ok = await onSaveDefault(usual);
+    if (mounted.current) setSaveResult(ok ? null : { values: usual, ok });
   }
 
   /** In a narrow window the panel opens below the file list: bring it into view. */

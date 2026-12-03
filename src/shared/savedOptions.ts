@@ -1,76 +1,64 @@
-// The options a user saved as default for each tool. Pure functions (the storage is passed in) so
-// `npm test` covers them. A saved value is used only while it still fits the tool's descriptor,
-// which can change between versions. Options marked `perFile` belong to one file and are never
-// saved.
-import type { OptionKind } from "./ipc/bindings/OptionKind";
+// Helpers around the options a user saved as default for each tool. The saved values live in
+// `options.json`, owned by Rust, which validates them against the tool's descriptor (so the
+// windowless mode follows the same rule). What is left here is pure and tested by `npm test`:
+// counting the changes, comparing what would be saved, and moving the values that older versions
+// kept in the browser storage. Options marked `perFile` belong to one file and are never saved.
 import type { OptionSpec } from "./ipc/bindings/OptionSpec";
 import type { OptionValue } from "./ipc/bindings/OptionValue";
-import type { ToolDescriptor } from "./ipc/bindings/ToolDescriptor";
-import { defaultValues, normalizeNumber, type OptionValues } from "./options.ts";
+import type { OptionValues } from "./options.ts";
 import type { KeyValueStore } from "./output.ts";
-
-type Tool = Pick<ToolDescriptor, "id" | "options">;
-
-const keyOf = (tool: Tool) => `outmark.options.${tool.id}`;
-
-/** Whether `value`, read from the storage, is one the option can take. */
-function fits(kind: OptionKind, value: unknown): value is OptionValue {
-  switch (kind.type) {
-    case "choice":
-      return kind.choices.some((choice) => choice.value === value);
-    case "number":
-      if (typeof value !== "number" || !Number.isFinite(value)) return false;
-      // inside min..max and on the step grid, or the "not set" zero
-      return normalizeNumber(value, kind) === value;
-    case "bool":
-      return typeof value === "boolean";
-  }
-}
 
 /** The value of an option; one that is not in `values` has its usual value. */
 const valueOf = (spec: OptionSpec, values: OptionValues): OptionValue =>
   values[spec.key] ?? spec.kind.default;
 
-/** The saved JSON object; empty when there is none, it cannot be read, or it is not an object. */
-function readSaved(store: KeyValueStore | undefined, tool: Tool): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(store?.getItem(keyOf(tool)) ?? "{}");
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
-    return parsed as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-}
+/** Key under which older versions kept the saved options of a tool in the browser storage. */
+const legacyKey = (toolId: string) => `outmark.options.${toolId}`;
 
-/** The usual values of the tool, with the valid saved ones on top. Never throws. */
-export function loadSaved(store: KeyValueStore | undefined, tool: Tool): OptionValues {
-  const values = defaultValues(tool.options);
-  const saved = readSaved(store, tool);
-  for (const spec of tool.options) {
-    const value = saved[spec.key];
-    if (!spec.perFile && fits(spec.kind, value)) values[spec.key] = value;
+/** The values of a stored text that can be sent to Rust; null when it is not a JSON object. */
+function legacyValues(text: string | null): OptionValues | null {
+  if (text === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+    // only plain values: Rust checks that they still fit the tool, but cannot read anything else
+    const values: OptionValues = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      const plain =
+        typeof value === "string" ||
+        typeof value === "boolean" ||
+        (typeof value === "number" && Number.isFinite(value));
+      if (plain) values[key] = value;
+    }
+    return values;
+  } catch {
+    return null;
   }
-  return values;
 }
 
 /**
- * Remembers `values` as the tool's default, or forgets what was saved when they are the usual
- * ones, so that a later change of a usual value reaches the user. Returns false when the storage
- * cannot do it. Never throws.
+ * Moves the options that older versions saved in the browser storage into the settings file, then
+ * forgets them there. A value that is not a JSON object is only removed. A key is removed after
+ * its save succeeded, so a failure keeps it for the next launch. Never throws.
  */
-export function saveOptions(store: KeyValueStore | undefined, tool: Tool, values: OptionValues): boolean {
-  if (store === undefined) return false;
-  const specs = tool.options.filter((spec) => !spec.perFile);
-  try {
-    if (changedCount(specs, values) === 0) {
-      store.removeItem(keyOf(tool));
-    } else {
-      const saved = Object.fromEntries(specs.map((spec) => [spec.key, valueOf(spec, values)]));
-      store.setItem(keyOf(tool), JSON.stringify(saved));
+export async function migrateLegacySaved(
+  store: KeyValueStore | undefined,
+  toolIds: string[],
+  save: (toolId: string, values: OptionValues) => Promise<void>,
+): Promise<void> {
+  if (store === undefined) return;
+  for (const toolId of toolIds) {
+    try {
+      const key = legacyKey(toolId);
+      const text = store.getItem(key);
+      if (text === null) continue;
+      const values = legacyValues(text);
+      // nothing usable (or nothing at all) is not worth saving: it would only forget the saved entry
+      if (values !== null && Object.keys(values).length > 0) await save(toolId, values);
+      store.removeItem(key);
+    } catch {
+      // kept for the next launch
     }
-    return true;
-  } catch {
-    return false;
   }
 }
 
