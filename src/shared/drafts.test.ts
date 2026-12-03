@@ -10,12 +10,17 @@ const tool = {
       help: null,
       group: null,
       kind: { type: "bool" as const, default: true },
+      perFile: false,
     },
   ],
 };
 
 test("newDraft starts empty with the default values", () => {
   assert.deepEqual(newDraft(tool), { files: [], values: { images: true } });
+});
+
+test("newDraft starts with the given values", () => {
+  assert.deepEqual(newDraft(tool, { images: false }), { files: [], values: { images: false } });
 });
 
 test("addFiles skips files already in the draft", () => {

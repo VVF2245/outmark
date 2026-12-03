@@ -7,8 +7,13 @@
   height: 100%;
   min-height: 0;
 }
-/* a tool without options uses the whole width */
+/* with the options folded, or none, the screen uses the whole width */
 .conv-single { grid-template-columns: minmax(0, 1fr); }
+
+/* the button of the advanced settings goes under the title when both do not fit */
+.conv .screen-title { flex-wrap: wrap; }
+.conv .screen-title-text { flex-basis: 240px; }
+.conv-advanced[aria-expanded="true"] { background: var(--hover); }
 
 .conv-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .conv-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
@@ -148,6 +153,7 @@
 /* ---------- Options panel ---------- */
 
 .conv-options {
+  position: relative; /* keeps the screen reader text inside the panel's scroll */
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
@@ -165,6 +171,19 @@
   text-transform: uppercase;
 }
 .conv-options-body { display: flex; flex-direction: column; gap: 18px; padding: var(--space-4); }
+
+.conv-options-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+/* it only holds the focus when the button that had it becomes disabled */
+.conv-options-actions:focus-visible { outline-offset: -2px; }
+.conv-save-error { flex-basis: 100%; color: var(--err); font-size: var(--text-sm); }
+.conv-save-error:empty { position: absolute; }
 
 .conv-option { min-width: 0; }
 fieldset.conv-group { margin: 0; padding: 0; border: 0; }

@@ -42,6 +42,7 @@ impl Tool for MdToPdf {
                         ],
                         default: "a4".to_string(),
                     },
+                    per_file: false,
                 },
                 OptionSpec {
                     key: "marginCm".to_string(),
@@ -49,6 +50,7 @@ impl Tool for MdToPdf {
                     help: Some("option.margin.help".to_string()),
                     group: None,
                     kind: OptionKind::Number { min: 1.0, max: 5.0, default: 2.2, step: 0.1, zero_label: None },
+                    per_file: false,
                 },
                 OptionSpec {
                     key: "fontSizePt".to_string(),
@@ -56,6 +58,7 @@ impl Tool for MdToPdf {
                     help: Some("option.fontSize.help".to_string()),
                     group: None,
                     kind: OptionKind::Number { min: 8.0, max: 16.0, default: 11.0, step: 0.5, zero_label: None },
+                    per_file: false,
                 },
             ],
         }

@@ -18,4 +18,9 @@ help: string | null,
  * Translation key of a group title: consecutive options with the same group are drawn
  * on one row.
  */
-group: string | null, kind: OptionKind, };
+group: string | null, kind: OptionKind, 
+/**
+ * The value belongs to one file (such as a page range), so it is never remembered as
+ * a default.
+ */
+perFile: boolean, };

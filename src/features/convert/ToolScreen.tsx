@@ -14,6 +14,9 @@ import { errorMessage } from "../../shared/errors";
 import { baseName, extensionOf, splitAccepted } from "../../shared/files";
 import { formatSize } from "../../shared/format";
 import { currentLanguage, t, tn } from "../../shared/i18n";
+import { defaultValues, type OptionValues } from "../../shared/options";
+import { changedCount, loadSaved, sameSaved, saveOptions } from "../../shared/savedOptions";
+import { browserStore } from "../../shared/store";
 import { FileIcon, XIcon } from "../../shared/ui/icons";
 import { ScreenTitle } from "../../shared/ui/ScreenTitle";
 import { OutputFolderField } from "../output/OutputFolderField";
@@ -29,6 +32,9 @@ interface Props {
   draft: Draft;
   /** Functional update, because answers can arrive late. Stable identity is NOT guaranteed. */
   onDraft: (update: (draft: Draft) => Draft) => void;
+  /** Whether the options panel is unfolded. App keeps it, so it survives screen changes. */
+  advancedOpen: boolean;
+  onToggleAdvanced: () => void;
   output: OutputFolder;
   /** Jobs of the last batch started from this tool; empty when there is none (or it was cleared). */
   lastBatch: Job[];
@@ -68,7 +74,17 @@ function InfoCell({
 }
 
 /** Drop files, tweak the options, convert. Works for any tool through its descriptor. */
-export function ToolScreen({ tool, draft, onDraft, output, lastBatch, onStarted, onOpenJobs }: Props) {
+export function ToolScreen({
+  tool,
+  draft,
+  onDraft,
+  advancedOpen,
+  onToggleAdvanced,
+  output,
+  lastBatch,
+  onStarted,
+  onOpenJobs,
+}: Props) {
   const [hovering, setHovering] = useState(false);
   const [rejected, setRejected] = useState<Rejected | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -78,6 +94,14 @@ export function ToolScreen({ tool, draft, onDraft, output, lastBatch, onStarted,
   const { files, values } = draft;
   const infos = useFileInfo(files);
   const showPages = tool.inputs.includes("pdf");
+
+  // What is saved as default now; read again after each save.
+  const [saved, setSaved] = useState(() => loadSaved(browserStore(), tool));
+  // Result of the last save, tied to the values it was for: any later change drops the message.
+  const [saveResult, setSaveResult] = useState<{ values: OptionValues; ok: boolean } | null>(null);
+  const hasOptions = tool.options.length > 0;
+  const showOptions = hasOptions && advancedOpen;
+  const changes = changedCount(tool.options, values);
 
   // Async answers and the drop handler (subscribed once) must see the current props.
   const latest = useRef({ tool, draft, onDraft, output, onStarted });
@@ -191,13 +215,53 @@ export function ToolScreen({ tool, draft, onDraft, output, lastBatch, onStarted,
     latest.current.onDraft((d) => removeFiles(d, sent));
   }
 
+  function saveDefault() {
+    const store = browserStore();
+    const ok = saveOptions(store, tool, values);
+    if (ok) setSaved(loadSaved(store, tool));
+    setSaveResult({ values, ok });
+  }
+
+  /** The usual values, page range included, and the saved default is forgotten at once. */
+  function resetUsual() {
+    const usual = defaultValues(tool.options);
+    const store = browserStore();
+    // saving the usual values removes what was saved
+    const ok = saveOptions(store, tool, usual);
+    if (ok) setSaved(usual);
+    setSaveResult(ok ? null : { values: usual, ok });
+    onDraft((current) => ({ ...current, values: usual }));
+  }
+
+  /** In a narrow window the panel opens below the file list: bring it into view. */
+  function toggleAdvanced() {
+    onToggleAdvanced();
+    if (advancedOpen) return;
+    // after the render that unfolds it; "nearest" does nothing when it is already in view
+    requestAnimationFrame(() => document.getElementById("conv-options")?.scrollIntoView({ block: "nearest" }));
+  }
+
   const extensions = tool.inputs.map((e) => `.${e}`).join(", ");
 
   return (
-    <div className={tool.options.length > 0 ? "conv" : "conv conv-single"}>
+    <div className={showOptions ? "conv" : "conv conv-single"}>
       <div className="conv-main">
         <div className="conv-scroll">
-          <ScreenTitle title={t(tool.name)} subtitle={t(tool.description)} />
+          <ScreenTitle title={t(tool.name)} subtitle={t(tool.description)}>
+            {hasOptions && (
+              <button
+                type="button"
+                className="btn conv-advanced"
+                aria-expanded={advancedOpen}
+                aria-controls="conv-options"
+                onClick={toggleAdvanced}
+              >
+                {changes > 0
+                  ? tn("convert.advanced.changed", changes)
+                  : t("convert.advanced")}
+              </button>
+            )}
+          </ScreenTitle>
           <LastBatch jobs={lastBatch} onOpenJobs={onOpenJobs} />
 
           <div className="conv-body">
@@ -353,6 +417,13 @@ export function ToolScreen({ tool, draft, onDraft, output, lastBatch, onStarted,
         specs={tool.options}
         values={values}
         onChange={(key, value) => onDraft((current) => setValue(current, key, value))}
+        hidden={!advancedOpen}
+        canSave={!sameSaved(tool.options, values, saved)}
+        // also when only what is saved differs from the usual values
+        canReset={changes > 0 || !sameSaved(tool.options, saved, defaultValues(tool.options))}
+        saveResult={saveResult?.values === values ? (saveResult.ok ? "saved" : "failed") : null}
+        onSave={saveDefault}
+        onReset={resetUsual}
       />
     </div>
   );

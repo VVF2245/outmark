@@ -18,6 +18,8 @@ import {
   type ToolDescriptor,
 } from "../shared/ipc";
 import { backTarget, initialNavigation, open, type Screen } from "../shared/navigation";
+import { loadSaved } from "../shared/savedOptions";
+import { browserStore } from "../shared/store";
 import { AppFooter } from "./AppFooter";
 import { AppHeader, type HeaderAlert } from "./AppHeader";
 import "./fonts.css";
@@ -44,6 +46,8 @@ export default function App() {
   const output = useOutputFolder();
   // One draft per tool, so leaving a screen loses nothing.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  // Whether the advanced settings are unfolded: one choice for all tools, closed on every launch.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   // Only the id of each tool's last batch: its jobs are read from `jobs`, which is up to date.
   const [lastBatches, setLastBatches] = useState<Record<string, string>>({});
   // Ids of the finished jobs the user has had on the Jobs screen.
@@ -71,6 +75,13 @@ export default function App() {
   }, [onJobs, jobs]);
 
   const tool = findTool(screen, tools);
+  const draft = tool && drafts[tool.id];
+  // The first visit to a tool creates its draft, with the saved default applied. Setting state
+  // while rendering makes React render again at once, so the storage is read once per tool.
+  if (tool && !draft) {
+    const first = newDraft(tool, loadSaved(browserStore(), tool));
+    setDrafts((all) => ({ ...all, [tool.id]: first }));
+  }
   const backTool = findTool(backTarget(navigation), tools);
   const active = activeCounts(jobs);
   // On the Jobs screen everything is in view, even before the effect above has run.
@@ -98,13 +109,13 @@ export default function App() {
         {screen.name === "home" && (
           <Home tools={tools} onOpenTool={(id) => navigate({ name: "tool", id })} />
         )}
-        {tool && (
+        {tool && draft && (
           <ToolScreen
             tool={tool}
-            draft={drafts[tool.id] ?? newDraft(tool)}
-            onDraft={(update) =>
-              setDrafts((all) => ({ ...all, [tool.id]: update(all[tool.id] ?? newDraft(tool)) }))
-            }
+            draft={draft}
+            onDraft={(update) => setDrafts((all) => ({ ...all, [tool.id]: update(all[tool.id]) }))}
+            advancedOpen={advancedOpen}
+            onToggleAdvanced={() => setAdvancedOpen((now) => !now)}
             output={output}
             lastBatch={jobs.filter((job) => job.batch === lastBatches[tool.id])}
             onStarted={(created) => {
