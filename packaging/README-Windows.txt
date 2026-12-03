@@ -79,21 +79,20 @@ IF SOMETHING GOES WRONG
 RIGHT-CLICK MENU
 ----------------
 
-The first time you open OutMark, it asks whether you want to add it to the
-right-click menu. If you say no, you can add it later in Settings, under
-"Right-click menu".
+The first time you open OutMark, it asks whether you want to add an
+"OutMark" submenu to the right-click menu. If you say no, you can add it
+later in Settings, under "Right-click menu".
 
-- On PDF files: "Convert to Markdown with OutMark" and "Open in OutMark".
-- On .md and .markdown files: "Convert to PDF with OutMark" and
-  "Open in OutMark".
-- In Windows 11 they are under "Show more options".
+- On PDF files: "Open in OutMark" and "Convert to Markdown".
+- On .md and .markdown files: "Open in OutMark" and "Convert to PDF".
+- In Windows 11 it is under "Show more options".
 - "Convert" opens no window: it saves the result next to the original and
   tells you with a notification. If a file has warnings or errors,
   OutMark opens on the "Jobs" screen.
 - "Open in OutMark" opens the tool with the files in its list. You click
   "Convert".
 - You can select several files at once: they are converted together, as
-  a single batch. Explorer may hide the entries if you select more than
+  a single batch. Explorer may hide the submenu if you select more than
   15 files.
 
 To remove it, go to Settings and click "Remove" under "Right-click menu".

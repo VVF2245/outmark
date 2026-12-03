@@ -12,8 +12,8 @@ test("labels in Spanish for both tools", () => {
   assert.deepEqual(shellMenuLabels(["pdf_to_md", "md_to_pdf"], spanish), {
     open: "Abrir en OutMark",
     convert: {
-      pdf_to_md: "Convertir a Markdown con OutMark",
-      md_to_pdf: "Convertir a PDF con OutMark",
+      pdf_to_md: "Convertir a Markdown",
+      md_to_pdf: "Convertir a PDF",
     },
   });
 });
@@ -22,15 +22,15 @@ test("labels in English for both tools", () => {
   assert.deepEqual(shellMenuLabels(["pdf_to_md", "md_to_pdf"], english), {
     open: "Open in OutMark",
     convert: {
-      pdf_to_md: "Convert to Markdown with OutMark",
-      md_to_pdf: "Convert to PDF with OutMark",
+      pdf_to_md: "Convert to Markdown",
+      md_to_pdf: "Convert to PDF",
     },
   });
 });
 
 test("only the tools in the list get a Convert text", () => {
   assert.deepEqual(shellMenuLabels(["md_to_pdf", "other"], english).convert, {
-    md_to_pdf: "Convert to PDF with OutMark",
+    md_to_pdf: "Convert to PDF",
   });
   assert.deepEqual(shellMenuLabels([], english).convert, {});
 });

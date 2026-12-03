@@ -1,8 +1,9 @@
-//! "Convert with OutMark" in the Windows right-click menu.
+//! The "OutMark" submenu of the Windows right-click menu.
 //!
-//! The entries live under `HKCU\Software\Classes\SystemFileAssociations\.<ext>\shell`, one pair
-//! (`OutMark.convert`, `OutMark.open`) for every input extension of every tool, so no admin
-//! rights are needed and a file type's own default program is not touched. What goes into the
+//! Every input extension of the tools gets one key,
+//! `HKCU\Software\Classes\SystemFileAssociations\.<ext>\shell\OutMark`, which opens a submenu:
+//! "Open in OutMark" first, then one "Convert…" for each tool that takes that extension. No
+//! admin rights are needed and a file type's own default program is not touched. What goes into the
 //! registry is decided by the pure functions below (tested); the code that really reads or writes
 //! the registry is small, `cfg(windows)` and never called from tests.
 
@@ -42,7 +43,7 @@ enum Verb {
 }
 
 impl Verb {
-    /// Name of the registry key and of the command-line flag.
+    /// Name of the command-line flag.
     fn name(self) -> &'static str {
         match self {
             Verb::Convert => "convert",
@@ -51,7 +52,7 @@ impl Verb {
     }
 }
 
-/// One menu entry: a key below `HKCU` plus the command it runs.
+/// One entry of the submenu: a key below `HKCU` plus the command it runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(not(windows), allow(dead_code))]
 struct Entry {
@@ -67,7 +68,7 @@ struct Entry {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShellMenuLabels {
-    /// Label of the "open in OutMark" entries.
+    /// Label of the "open in OutMark" entry.
     pub open: String,
     /// Label of the "convert" entry, per tool id.
     pub convert: std::collections::BTreeMap<String, String>,
@@ -102,37 +103,60 @@ fn is_safe_segment(s: &str, extra: &[char]) -> bool {
     !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || extra.contains(&c))
 }
 
-/// Every entry for the tools' input extensions, in a stable order. A tool id or extension that
-/// could not be a plain key name is skipped, so a key can never leave its parent.
+/// The input extensions of the tools, each once with the tools that take it, in a stable order.
+/// A tool id or extension that could not be a plain key name is skipped, so a key can never
+/// leave its parent.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn entries(tools: &[ToolDescriptor], exe: &str) -> Vec<Entry> {
-    let mut list = Vec::new();
+fn extensions(tools: &[ToolDescriptor]) -> Vec<(&str, Vec<&str>)> {
+    let mut list: Vec<(&str, Vec<&str>)> = Vec::new();
     for tool in tools {
         if !is_safe_segment(&tool.id, &['_', '-']) {
             continue;
         }
         for ext in tool.inputs.iter().filter(|e| is_safe_segment(e, &[])) {
-            for verb in [Verb::Convert, Verb::Open] {
-                list.push(Entry {
-                    tool_id: tool.id.clone(),
-                    verb,
-                    key: format!(r"{ASSOCIATIONS}\.{ext}\shell\OutMark.{}", verb.name()),
-                    command: command_line(exe, verb, &tool.id),
-                });
+            match list.iter_mut().find(|(known, _)| known == ext) {
+                Some((_, ids)) => ids.push(&tool.id),
+                None => list.push((ext, vec![&tool.id])),
             }
         }
     }
     list
 }
 
-/// The menu text of an entry. A tool without a "convert" label gets no entries at all (neither
-/// convert nor open): a half-translated menu is worse than a missing one, and the tool would
-/// reappear as soon as the UI sends its label.
+/// The key of an extension's "OutMark" submenu: everything the menu writes for it is inside.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn submenu_key(ext: &str) -> String {
+    format!(r"{ASSOCIATIONS}\.{ext}\shell\OutMark")
+}
+
+/// The entries of every submenu. Explorer lists them by key name, hence the numbers: "open"
+/// (with the first tool of the extension) goes on top.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn entries(tools: &[ToolDescriptor], exe: &str) -> Vec<Entry> {
+    let mut list = Vec::new();
+    for (ext, ids) in extensions(tools) {
+        let parent = submenu_key(ext);
+        let mut push = |name: String, verb: Verb, id: &str| {
+            list.push(Entry {
+                tool_id: id.to_string(),
+                verb,
+                key: format!(r"{parent}\shell\{name}"),
+                command: command_line(exe, verb, id),
+            });
+        };
+        push("01open".to_string(), Verb::Open, ids[0]);
+        for id in &ids {
+            push(format!("02convert.{id}"), Verb::Convert, id);
+        }
+    }
+    list
+}
+
+/// The menu text of an entry.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn label<'a>(entry: &Entry, labels: &'a ShellMenuLabels) -> Option<&'a str> {
-    let convert = labels.convert.get(&entry.tool_id)?;
     match entry.verb {
-        Verb::Convert => Some(convert.as_str()),
+        Verb::Convert => labels.convert.get(&entry.tool_id).map(String::as_str),
         Verb::Open => Some(labels.open.as_str()),
     }
 }
@@ -168,40 +192,56 @@ struct Planned {
     key: String,
     label: String,
     command: String,
-    icon: String,
 }
 
-/// Everything `add` writes, worked out before the first write: the entries that have a label and
-/// the notification key. Any bad label or identifier fails here, with nothing written.
+/// Everything `add` writes, worked out before the first write.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
+struct Plan {
+    /// The submenu keys, one per extension.
+    parents: Vec<String>,
+    entries: Vec<Planned>,
+    icon: String,
+    aumid_key: String,
+}
+
+/// Any bad label or identifier fails here, with nothing written. A tool without a "convert"
+/// label is left out whole (no "open" either): a half-translated menu is worse than a missing
+/// one, and the tool reappears as soon as the UI sends its label.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn plan_add(
     tools: &[ToolDescriptor],
     exe: &str,
     identifier: &str,
     labels: &ShellMenuLabels,
-) -> Result<(Vec<Planned>, String), ConversionError> {
+) -> Result<Plan, ConversionError> {
     let mut convert = std::collections::BTreeMap::new();
     for (id, text) in &labels.convert {
         convert.insert(id.clone(), clean_label(text)?);
     }
     let cleaned = ShellMenuLabels { open: clean_label(&labels.open)?, convert };
-    let aumid = app_user_model_key(identifier).ok_or_else(|| internal("bad app identifier"))?;
-    let planned = entries(tools, exe)
+    let aumid_key = app_user_model_key(identifier).ok_or_else(|| internal("bad app identifier"))?;
+    let labelled: Vec<ToolDescriptor> =
+        tools.iter().filter(|t| cleaned.convert.contains_key(&t.id)).cloned().collect();
+    let parents = extensions(&labelled).into_iter().map(|(ext, _)| submenu_key(ext)).collect();
+    let planned = entries(&labelled, exe)
         .into_iter()
         .filter_map(|e| {
             let text = label(&e, &cleaned)?.to_string();
-            Some(Planned { key: e.key, label: text, command: e.command, icon: icon_value(exe) })
+            Some(Planned { key: e.key, label: text, command: e.command })
         })
         .collect();
-    Ok((planned, aumid))
+    Ok(Plan { parents, entries: planned, icon: icon_value(exe), aumid_key })
 }
 
-/// Every key that removing the menu deletes: all entries and the notification name. Each one is
-/// a leaf below `shell` (or the app's own id), never a parent such as `shell` or `.pdf`.
+/// Every key that removing the menu deletes: each submenu with what is inside, and the
+/// notification name. Each one is OutMark's own key below `shell` (or the app's own id), never
+/// a parent such as `shell` or `.pdf`.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn keys_to_remove(tools: &[ToolDescriptor], identifier: &str) -> Result<Vec<String>, ConversionError> {
     let aumid = app_user_model_key(identifier).ok_or_else(|| internal("bad app identifier"))?;
-    let mut keys: Vec<String> = entries(tools, "").into_iter().map(|e| e.key).collect();
+    let mut keys: Vec<String> =
+        extensions(tools).into_iter().map(|(ext, _)| submenu_key(ext)).collect();
     keys.push(aumid);
     Ok(keys)
 }
@@ -226,19 +266,35 @@ mod registry {
         RegKey::predef(HKEY_CURRENT_USER)
     }
 
-    /// Writes (or overwrites) the planned entries and the notification name. Stops at the first
-    /// error; the caller can then call `remove`.
-    pub fn add(planned: &[Planned], aumid_key: &str) -> io::Result<()> {
+    /// Writes the planned submenus and the notification name; a submenu that was there is
+    /// replaced whole. On an error the submenus are deleted again, so a half-written one is
+    /// neither shown nor counted as installed, and the first error is returned.
+    pub fn add(plan: &Plan) -> io::Result<()> {
+        remove(&plan.parents)?;
+        write(plan).inspect_err(|_| {
+            let _ = remove(&plan.parents);
+        })
+    }
+
+    fn write(plan: &Plan) -> io::Result<()> {
         let hkcu = hkcu();
-        for p in planned {
+        for parent in &plan.parents {
+            let (key, _) = hkcu.create_subkey(parent)?;
+            key.set_value("MUIVerb", &DISPLAY_NAME)?;
+            key.set_value("Icon", &plan.icon)?;
+            key.set_value("MultiSelectModel", &"Player")?;
+            // empty: the entries are the keys below `shell`
+            key.set_value("SubCommands", &"")?;
+        }
+        for p in &plan.entries {
             let (key, _) = hkcu.create_subkey(&p.key)?;
             key.set_value("MUIVerb", &p.label)?;
-            key.set_value("Icon", &p.icon)?;
+            key.set_value("Icon", &plan.icon)?;
             key.set_value("MultiSelectModel", &"Player")?;
             let (command, _) = key.create_subkey("command")?;
             command.set_value("", &p.command)?;
         }
-        let (aumid, _) = hkcu.create_subkey(aumid_key)?;
+        let (aumid, _) = hkcu.create_subkey(&plan.aumid_key)?;
         aumid.set_value("DisplayName", &DISPLAY_NAME)
     }
 
@@ -269,7 +325,7 @@ mod registry {
 
     pub fn installed(tools: &[ToolDescriptor]) -> bool {
         let hkcu = hkcu();
-        entries(tools, "").iter().any(|e| hkcu.open_subkey(&e.key).is_ok())
+        extensions(tools).iter().any(|(ext, _)| hkcu.open_subkey(submenu_key(ext)).is_ok())
     }
 
     /// Points the existing entries at `exe` when they point elsewhere. Keeps `MUIVerb`; entries
@@ -277,6 +333,11 @@ mod registry {
     #[cfg_attr(debug_assertions, allow(dead_code))]
     pub fn repair(tools: &[ToolDescriptor], exe: &str) -> io::Result<()> {
         let hkcu = hkcu();
+        for (ext, _) in extensions(tools) {
+            if let Ok(parent) = hkcu.open_subkey_with_flags(submenu_key(ext), KEY_READ | KEY_WRITE) {
+                parent.set_value("Icon", &icon_value(exe))?;
+            }
+        }
         for entry in entries(tools, exe) {
             let Ok(key) = hkcu.open_subkey_with_flags(&entry.key, KEY_READ | KEY_WRITE) else {
                 continue;
@@ -296,7 +357,7 @@ mod registry {
 mod registry {
     use super::*;
 
-    pub fn add(_planned: &[Planned], _aumid_key: &str) -> std::io::Result<()> {
+    pub fn add(_plan: &Plan) -> std::io::Result<()> {
         Err(std::io::Error::other("not available"))
     }
 
@@ -357,8 +418,8 @@ pub fn shell_menu_add(
         return Err(internal("not available"));
     }
     let exe = current_exe()?;
-    let (planned, aumid) = plan_add(&jobs.tools(), &exe, &app.config().identifier, &labels)?;
-    registry::add(&planned, &aumid).map_err(internal)?;
+    let plan = plan_add(&jobs.tools(), &exe, &app.config().identifier, &labels)?;
+    registry::add(&plan).map_err(internal)?;
     mark_asked(&settings)?;
     Ok(status(&jobs, &settings))
 }
@@ -375,8 +436,8 @@ pub fn shell_menu_relabel(
         return Err(internal("not available"));
     }
     // the planned commands are not written here, so no exe path is needed
-    let (planned, _) = plan_add(&jobs.tools(), "", &app.config().identifier, &labels)?;
-    registry::relabel(&planned).map_err(internal)?;
+    let plan = plan_add(&jobs.tools(), "", &app.config().identifier, &labels)?;
+    registry::relabel(&plan.entries).map_err(internal)?;
     Ok(status(&jobs, &settings))
 }
 
@@ -461,50 +522,61 @@ mod tests {
         assert_eq!(icon_value(EXE), r#""C:\Apps\OutMark\OutMark.exe""#);
     }
 
+    const PDF: &str = r"Software\Classes\SystemFileAssociations\.pdf\shell\OutMark";
+    const MD: &str = r"Software\Classes\SystemFileAssociations\.md\shell\OutMark";
+    const MARKDOWN: &str = r"Software\Classes\SystemFileAssociations\.markdown\shell\OutMark";
+
     #[test]
-    fn there_are_two_entries_per_input_extension() {
+    fn each_extension_has_a_submenu_with_open_on_top() {
         let list = entries(&tools(), EXE);
-        let keys: Vec<&str> = list.iter().map(|e| e.key.as_str()).collect();
+        let keys: Vec<String> = list.iter().map(|e| e.key.clone()).collect();
+        let expected: Vec<String> = [(PDF, "pdf_to_md"), (MD, "md_to_pdf"), (MARKDOWN, "md_to_pdf")]
+            .iter()
+            .flat_map(|(parent, id)| {
+                [format!(r"{parent}\shell\01open"), format!(r"{parent}\shell\02convert.{id}")]
+            })
+            .collect();
+        assert_eq!(keys, expected);
+        assert_eq!(list[4].command, command_line(EXE, Verb::Open, "md_to_pdf"));
+        assert_eq!(list[5].command, command_line(EXE, Verb::Convert, "md_to_pdf"));
+    }
+
+    #[test]
+    fn two_tools_for_one_extension_share_its_submenu() {
+        let two = vec![tool("pdf_to_md", &["pdf"]), tool("pdf_to_word", &["pdf"])];
+        let keys: Vec<String> = entries(&two, EXE).into_iter().map(|e| e.key).collect();
         assert_eq!(
             keys,
             [
-                r"Software\Classes\SystemFileAssociations\.pdf\shell\OutMark.convert",
-                r"Software\Classes\SystemFileAssociations\.pdf\shell\OutMark.open",
-                r"Software\Classes\SystemFileAssociations\.md\shell\OutMark.convert",
-                r"Software\Classes\SystemFileAssociations\.md\shell\OutMark.open",
-                r"Software\Classes\SystemFileAssociations\.markdown\shell\OutMark.convert",
-                r"Software\Classes\SystemFileAssociations\.markdown\shell\OutMark.open",
+                format!(r"{PDF}\shell\01open"),
+                format!(r"{PDF}\shell\02convert.pdf_to_md"),
+                format!(r"{PDF}\shell\02convert.pdf_to_word"),
             ]
         );
-        assert_eq!(list[4].command, command_line(EXE, Verb::Convert, "md_to_pdf"));
-        assert_eq!(list[5].command, command_line(EXE, Verb::Open, "md_to_pdf"));
     }
 
     #[test]
     fn labels_come_from_the_ui_per_tool() {
         let list = entries(&tools(), EXE);
         let l = labels();
-        assert_eq!(label(&list[0], &l), Some("Convert to Markdown"));
-        assert_eq!(label(&list[1], &l), Some("Open in OutMark"));
-        assert_eq!(label(&list[2], &l), Some("Convert to PDF"));
+        assert_eq!(label(&list[0], &l), Some("Open in OutMark"));
+        assert_eq!(label(&list[1], &l), Some("Convert to Markdown"));
+        assert_eq!(label(&list[3], &l), Some("Convert to PDF"));
     }
 
     #[test]
     fn a_tool_without_a_convert_label_has_no_entries() {
         let mut l = labels();
         l.convert.remove("md_to_pdf");
-        let labelled: Vec<_> =
-            entries(&tools(), EXE).into_iter().filter(|e| label(e, &l).is_some()).collect();
-        assert_eq!(labelled.len(), 2);
-        assert!(labelled.iter().all(|e| e.tool_id == "pdf_to_md"));
+        let plan = plan_add(&tools(), EXE, "io.example.outmark", &l).unwrap();
+        assert_eq!(plan.parents, [PDF]);
+        assert_eq!(plan.entries.len(), 2);
     }
 
     #[test]
-    fn removal_covers_every_entry_and_the_notification_name() {
+    fn removal_covers_every_submenu_and_the_notification_name() {
         let keys = keys_to_remove(&tools(), "io.example.outmark").unwrap();
-        assert_eq!(keys.len(), 7);
-        assert_eq!(keys[6], r"Software\Classes\AppUserModelId\io.example.outmark");
-        assert!(keys[..6].iter().all(|k| k.contains(r"\shell\OutMark.")));
+        assert_eq!(keys, [PDF, MD, MARKDOWN, r"Software\Classes\AppUserModelId\io.example.outmark"]);
     }
 
     #[test]
@@ -513,9 +585,8 @@ mod tests {
         assert!(keys_to_remove(&tools(), r"a\b").is_err());
         let odd = vec![tool("pdf_to_md", &["", r"pdf\shell", "pdf"]), tool(r"a\b", &["pdf"])];
         let keys = keys_to_remove(&odd, "io.example.outmark").unwrap();
-        assert_eq!(keys.len(), 3);
-        assert!(keys[..2].iter().all(|k| k.ends_with(r"\shell\OutMark.convert")
-            || k.ends_with(r"\shell\OutMark.open")));
+        assert_eq!(keys.len(), 2);
+        assert_eq!(keys[0], PDF);
     }
 
     #[test]
@@ -530,11 +601,13 @@ mod tests {
 
     #[test]
     fn the_plan_is_complete_or_fails_before_writing() {
-        let (planned, aumid) = plan_add(&tools(), EXE, "io.example.outmark", &labels()).unwrap();
-        assert_eq!(planned.len(), 6);
-        assert_eq!(aumid, r"Software\Classes\AppUserModelId\io.example.outmark");
-        assert_eq!(planned[0].label, "Convert to Markdown");
-        assert_eq!(planned[1].label, "Open in OutMark");
+        let plan = plan_add(&tools(), EXE, "io.example.outmark", &labels()).unwrap();
+        assert_eq!(plan.parents, [PDF, MD, MARKDOWN]);
+        assert_eq!(plan.entries.len(), 6);
+        assert_eq!(plan.aumid_key, r"Software\Classes\AppUserModelId\io.example.outmark");
+        assert_eq!(plan.icon, icon_value(EXE));
+        assert_eq!(plan.entries[0].label, "Open in OutMark");
+        assert_eq!(plan.entries[1].label, "Convert to Markdown");
 
         let mut bad = labels();
         bad.convert.insert("md_to_pdf".into(), "x\ny".into());
