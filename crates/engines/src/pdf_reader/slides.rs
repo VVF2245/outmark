@@ -396,10 +396,15 @@ fn bullet_levels(bullets: &[Bullet]) -> Vec<usize> {
 /// marker changes at the same level (numbers, then bullets).
 pub(super) fn list_blocks(bullets: Vec<Bullet>) -> Vec<Block> {
     let levels = bullet_levels(&bullets);
+    list_blocks_at(&bullets, &levels)
+}
+
+/// [`list_blocks`] with the nesting level of each bullet already known.
+pub(super) fn list_blocks_at(bullets: &[Bullet], levels: &[usize]) -> Vec<Block> {
     let mut next = 0;
     let mut lists = Vec::new();
     while next < bullets.len() {
-        lists.push(build_list(&bullets, &levels, &mut next, 0));
+        lists.push(build_list(bullets, levels, &mut next, 0));
     }
     lists
 }

@@ -77,7 +77,9 @@ fn escape_block_start(text: String) -> String {
         return format!("\\{text}");
     }
     let digits = text.chars().take_while(char::is_ascii_digit).count();
-    if digits > 0 && matches!(text[digits..].chars().next(), Some('.' | ')')) {
+    // a list marker needs a space (or nothing) after it: `3.1` is plain text
+    let marker = text[digits..].strip_prefix(['.', ')']).is_some_and(|r| r.is_empty() || r.starts_with([' ', '\t']));
+    if digits > 0 && marker {
         let (number, rest) = text.split_at(digits);
         let mut rest = rest.chars();
         let mark = rest.next().unwrap();

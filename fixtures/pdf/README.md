@@ -24,5 +24,8 @@ cargo run -p outmark-engines --example gen_fixtures
   amount at the same place on every page that must never be removed.
 - `multiline-header.typ`: a table whose header cells take one to four lines. Typst writes it cell by cell,
   so the reader sees the header lines column by column and joins them into one header row.
+- `toc.typ`: a table of contents set bigger than the body, with dot leaders, three numbered
+  levels, a title that takes two lines and a page break in the middle (notes mode turns it into a
+  nested list).
 
 Real PDFs for manual checks go in `fixtures/private/` (ignored by git).
