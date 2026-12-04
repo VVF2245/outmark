@@ -1,7 +1,7 @@
 /* Jobs screen. Full width, flat: grey band per batch, one row per file. */
 
 .jobs-title-extra { display: flex; align-items: center; gap: var(--space-4); }
-.jobs-counts { display: inline-flex; gap: var(--space-3); color: var(--muted); }
+.jobs-counts { display: inline-flex; gap: var(--space-3); color: var(--muted); font-size: var(--text-sm); }
 .jobs-count { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 
 .jobs-empty { margin: 0; padding: var(--space-4) var(--space-page); color: var(--muted); }
@@ -29,8 +29,8 @@
   border-bottom: 1px solid var(--line);
 }
 .jobs-band-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); min-width: 0; }
-.jobs-batch-name { margin: 0; font-size: var(--text-base); font-weight: 700; overflow-wrap: anywhere; }
-.jobs-batch-meta { color: var(--muted); }
+.jobs-batch-name { margin: 0; font-size: var(--text-base); font-weight: 600; overflow-wrap: anywhere; }
+.jobs-batch-meta { color: var(--muted); font-size: var(--text-sm); }
 .jobs-band-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px var(--space-3); }
 .jobs-converting { color: var(--muted); white-space: nowrap; }
 
@@ -38,18 +38,22 @@
 .jobs-bar {
   flex: none;
   width: 140px;
-  height: 4px;
-  border: 0;
-  border-radius: 2px;
-  background: var(--line-strong);
-  color: var(--accent);
+  height: 6px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--brand);
   overflow: hidden;
   -webkit-appearance: none;
   appearance: none;
 }
-.jobs-bar::-webkit-progress-bar { background: var(--line-strong); border-radius: 2px; }
-.jobs-bar::-webkit-progress-value { background: var(--accent); border-radius: 2px; }
-.jobs-bar::-moz-progress-bar { background: var(--accent); border-radius: 2px; }
+.jobs-bar::-webkit-progress-bar { background: transparent; }
+.jobs-bar::-webkit-progress-value { background: var(--brand); }
+.jobs-bar::-moz-progress-bar { background: var(--brand); }
+@media (forced-colors: active) {
+  .jobs-bar::-webkit-progress-value { background: Highlight; }
+  .jobs-bar::-moz-progress-bar { background: Highlight; }
+}
 
 /* ---------- Rows ---------- */
 
@@ -77,6 +81,15 @@
   .job-row { grid-template-columns: subgrid; }
 }
 .job-row > * { align-self: center; }
+/* same hover as the file table: row wash and a brand marker on the left edge */
+.job-row:hover, .job-row:focus-within { background: var(--row-hover); box-shadow: inset 2px 0 0 var(--brand); }
+@media (forced-colors: active) {
+  .job-row:hover, .job-row:focus-within {
+    box-shadow: none;
+    border-left: 2px solid Highlight;
+    padding-left: calc(var(--space-page) - 2px);
+  }
+}
 
 .job-main {
   display: flex;
@@ -86,7 +99,7 @@
   min-width: 0;
   padding: 7px 0;
 }
-.job-file { font-weight: 500; overflow-wrap: anywhere; user-select: text; }
+.job-file { font-weight: 500; font-size: var(--text-base); overflow-wrap: anywhere; user-select: text; }
 .job-path {
   min-width: 0;
   color: var(--muted);
@@ -94,7 +107,7 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
-.job-hint { color: var(--muted); }
+.job-hint { color: var(--muted); font-size: var(--text-sm); }
 
 /* Columns: dot, file, buttons, state. The state comes first for screen readers. */
 .job-status {
@@ -108,9 +121,10 @@
   color: var(--muted);
   white-space: nowrap;
 }
-.job-percent { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.job-percent { min-width: 3.2em; text-align: right; font-family: var(--font-mono); font-size: var(--text-sm); }
 
 .job-actions { grid-row: 1; grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.job-actions .btn-quiet, .job-out-line .btn-quiet { font-size: var(--text-sm); }
 
 /* Under the row: everything the report says, always open. */
 .job-under { grid-row: 2; grid-column: 2 / -1; min-width: 0; }

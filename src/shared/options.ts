@@ -1,5 +1,6 @@
 // Option values of a tool: defaults, grouping and number editing. Pure functions, so `npm test`
 // covers them. Types come from the generated bindings: importing the IPC module would load Tauri.
+import { formatOptionNumber } from "./format.ts";
 import type { OptionKind } from "./ipc/bindings/OptionKind";
 import type { OptionSpec } from "./ipc/bindings/OptionSpec";
 import type { OptionValue } from "./ipc/bindings/OptionValue";
@@ -87,8 +88,9 @@ export function resolveNumber(text: string, kind: NumberKind, current: number): 
   return parsed === null ? normalizeNumber(current, kind) : normalizeNumber(parsed, kind);
 }
 
-/** The text a number field shows when it is not being edited: empty for the zero value. */
+/** The text a number field shows when it is not being edited: empty for the zero value. Uses the decimal separator of the interface language. */
 export function numberText(value: number, kind: NumberKind): string {
   if (kind.zeroLabel !== null && value === 0) return "";
-  return String(Number(value.toFixed(10)));
+  // same separator as the summary line; `parseNumber` accepts it back
+  return formatOptionNumber(Number(value.toFixed(10)));
 }

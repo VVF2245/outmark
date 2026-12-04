@@ -14,10 +14,12 @@ import { errorMessage } from "../shared/errors";
 import { t, tn } from "../shared/i18n";
 import {
   appVersion,
+  listJobs,
   listTools,
   loadSavedOptions,
   saveSavedOptions,
   onLaunchActions,
+  retryJob,
   takeLaunchActions,
   toConversionError,
   type ConversionError,
@@ -102,6 +104,32 @@ export default function App() {
 
   const navigate = useCallback((screen: Screen) => setNavigation((now) => open(now, screen)), []);
 
+  /** Queues a new copy of each job (the failed ones); throws the first error if the engine refuses. */
+  const retry = useCallback(
+    async (ids: string[]) => {
+      let firstFailure: unknown;
+      let failed = false;
+      for (const id of ids) {
+        try {
+          await retryJob(id);
+        } catch (reason) {
+          if (!failed) {
+            failed = true;
+            firstFailure = reason;
+          }
+        }
+      }
+      // some retries may have worked even if one failed: always show the real state
+      try {
+        replaceAll(await listJobs());
+      } catch {
+        // the job events will bring the list up to date
+      }
+      if (failed) throw firstFailure;
+    },
+    [replaceAll],
+  );
+
   // Files the command line left for each tool, until its screen takes them (its draft may not
   // exist yet when they arrive).
   const [incoming, setIncoming] = useState<IncomingByTool>({});
@@ -183,7 +211,12 @@ export default function App() {
           </p>
         )}
         {screen.name === "home" && (
-          <Home tools={tools} onOpenTool={(id) => navigate({ name: "tool", id })} />
+          <Home
+            tools={tools}
+            jobs={jobs}
+            onOpenTool={(id) => navigate({ name: "tool", id })}
+            onOpenJobs={() => navigate({ name: "jobs" })}
+          />
         )}
         {tool && draft && toolSaved && (
           <ToolScreen
@@ -202,6 +235,7 @@ export default function App() {
               if (batch !== undefined) setLastBatches((all) => ({ ...all, [tool.id]: batch }));
             }}
             onOpenJobs={() => navigate({ name: "jobs" })}
+            onRetry={retry}
             incoming={incoming[tool.id]}
             onIncomingTaken={(id) => setIncoming((now) => takeIncoming(now, tool.id, id))}
           />

@@ -13,6 +13,24 @@ interface Props {
 // effects twice on mount, so the flag is cleared in a timer that outlives that replay.
 let appStarting = true;
 
+/** Arrows of tool names ("PDF → Markdown") are drawn in the identity orange as a graphic; screen readers get a hidden copy. */
+function withArrows(title: string): ReactNode {
+  const parts = title.split(/([→↔])/);
+  if (parts.length === 1) return title;
+  return parts.map((part, index) =>
+    part === "→" || part === "↔" ? (
+      <span key={index}>
+        <span className="screen-title-arrow" aria-hidden="true">
+          {part}
+        </span>
+        <span className="sr-only">{part}</span>
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
 /**
  * Title of a screen. The `h1` takes the focus when a screen opens after the first one, so
  * keyboard and screen reader users land on it. Screens are mounted fresh on navigation.
@@ -35,7 +53,7 @@ export function ScreenTitle({ title, subtitle, icon, children }: Props) {
       {icon}
       <div className="screen-title-text">
         <h1 ref={heading} tabIndex={-1}>
-          {title}
+          {withArrows(title)}
         </h1>
         {subtitle && <p className="screen-subtitle">{subtitle}</p>}
       </div>

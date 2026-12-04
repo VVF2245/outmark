@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setLanguage } from "./i18n/index.ts";
 import type { OptionSpec } from "./ipc/bindings/OptionSpec.ts";
 import {
   defaultValues,
@@ -139,11 +140,26 @@ test("resolveNumber never returns NaN or a value outside the limits", () => {
   }
 });
 
+test("numberText uses the decimal separator of the language and parseNumber reads it back", () => {
+  const kind = number("n", null, { step: 0.1, max: 10 }).kind as NumberKind;
+  try {
+    setLanguage("es");
+    assert.equal(numberText(2.2, kind), "2,2");
+    assert.equal(parseNumber(numberText(2.2, kind)), 2.2);
+    setLanguage("en");
+    assert.equal(numberText(2.2, kind), "2.2");
+    assert.equal(parseNumber("2,2"), 2.2);
+    assert.equal(parseNumber("2.2"), 2.2);
+  } finally {
+    setLanguage("es");
+  }
+});
+
 test("numberText is empty for the zero value of an option with a zero label", () => {
   const withZero = number("p", null, { zeroLabel: "last" }).kind as NumberKind;
   assert.equal(numberText(0, withZero), "");
   assert.equal(numberText(3, withZero), "3");
   const plain = number("n", null, { step: 0.1 }).kind as NumberKind;
   assert.equal(numberText(0, plain), "0");
-  assert.equal(numberText(0.1 + 0.2, plain), "0.3");
+  assert.equal(numberText(0.1 + 0.2, plain), "0,3"); // Spanish is the default language
 });

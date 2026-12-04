@@ -1,5 +1,5 @@
 // Text for times and sizes in the chosen language. Pure functions, covered by format.test.ts.
-import type { Language } from "./i18n/index.ts";
+import { currentLanguage, type Language } from "./i18n/index.ts";
 
 /** Local time of day, such as "23:14" (24 hours in both languages). */
 export function formatTime(millis: number, language: Language): string {
@@ -19,4 +19,9 @@ export function formatSize(bytes: number, language: Language): string {
   // 1023.6 KB would be rounded to "1024 KB": it is shown as 1 MB
   if (Math.round(kb) < 1024) return `${number(kb, 0)} KB`;
   return `${number(kb / 1024, 1)} MB`;
+}
+
+/** A number in the language of the interface: 2.2 is "2,2" in Spanish. */
+export function formatOptionNumber(value: number): string {
+  return new Intl.NumberFormat(currentLanguage(), { maximumFractionDigits: 10, useGrouping: false }).format(value);
 }
