@@ -2,8 +2,9 @@
 // white when it opens. It is a separate blocking script because the security policy (CSP)
 // does not allow inline ones. usePreferences.ts takes over from here: same storage key.
 try {
+  // Light unless "dark" or "system" was chosen: the same rule as loadThemePref.
   const theme = localStorage.getItem("outmark.theme");
-  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  if (theme !== "system") document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
 } catch {
-  // no storage: the system theme is used
+  document.documentElement.dataset.theme = "light";
 }

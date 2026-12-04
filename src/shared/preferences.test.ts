@@ -63,28 +63,29 @@ test("an unknown stored language means system", () => {
   assert.equal(loadLanguagePref(store), "system");
 });
 
-test("theme preference defaults to system and round-trips under outmark.theme", () => {
+test("theme preference defaults to light and round-trips under outmark.theme", () => {
   const store = memoryStore();
-  assert.equal(loadThemePref(store), "system");
-  assert.equal(loadThemePref(undefined), "system");
+  assert.equal(loadThemePref(store), "light");
+  assert.equal(loadThemePref(undefined), "light");
   saveThemePref(store, "dark");
   assert.equal(store.map.get("outmark.theme"), "dark");
   assert.equal(loadThemePref(store), "dark");
   saveThemePref(store, "light");
   assert.equal(loadThemePref(store), "light");
   saveThemePref(store, "system");
-  assert.equal(store.map.has("outmark.theme"), false);
+  assert.equal(store.map.get("outmark.theme"), "system");
+  assert.equal(loadThemePref(store), "system");
 });
 
-test("an unknown stored theme means system", () => {
+test("an unknown stored theme means light", () => {
   const store = memoryStore();
   store.map.set("outmark.theme", "purple");
-  assert.equal(loadThemePref(store), "system");
+  assert.equal(loadThemePref(store), "light");
 });
 
 test("a missing or throwing store never throws", () => {
   assert.equal(loadLanguagePref(throwingStore), "system");
-  assert.equal(loadThemePref(throwingStore), "system");
+  assert.equal(loadThemePref(throwingStore), "light");
   assert.doesNotThrow(() => saveLanguagePref(throwingStore, "en"));
   assert.doesNotThrow(() => saveLanguagePref(throwingStore, "system"));
   assert.doesNotThrow(() => saveThemePref(throwingStore, "dark"));
