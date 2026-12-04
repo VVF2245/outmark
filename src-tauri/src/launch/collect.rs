@@ -173,13 +173,16 @@ mod tests {
 
     #[test]
     fn arrivals_close_together_are_flushed_once() {
-        let (collector, rx) = spawn(150);
-        for n in 1..=3 {
+        // The gaps add up to more than the quiet time, so each arrival has to move the deadline.
+        // The wide margin between a gap and the quiet time is for slow CI runners, where a sleep
+        // can last far longer than asked.
+        let (collector, rx) = spawn(1000);
+        for n in 1..=4 {
             collector.push(n);
-            std::thread::sleep(Duration::from_millis(60));
+            std::thread::sleep(Duration::from_millis(300));
         }
-        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), vec![1, 2, 3]);
-        assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), vec![1, 2, 3, 4]);
+        assert!(rx.recv_timeout(Duration::from_millis(1500)).is_err());
     }
 
     #[test]
