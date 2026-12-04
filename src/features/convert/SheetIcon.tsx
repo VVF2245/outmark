@@ -12,8 +12,8 @@ export function SheetIcon({ className }: { className?: string }) {
     >
       <path
         d="M4 3h22l10 10v32H4z"
-        fill="#ffffff"
-        stroke="var(--line-strong)"
+        fill="var(--bg)"
+        stroke="var(--control-border)"
         strokeWidth="1.5"
         strokeLinejoin="round"
       />

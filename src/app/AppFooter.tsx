@@ -10,7 +10,7 @@ export function AppFooter({ version }: Props) {
   return (
     <footer className="app-footer">
       <span className="footer-local">
-        <LockIcon size={13} />
+        <LockIcon size={14} />
         <span>{t("app.local")}</span>
       </span>
       {version !== null && <span className="footer-version">{version}</span>}

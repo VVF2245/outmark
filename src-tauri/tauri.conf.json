@@ -19,7 +19,8 @@
         "width": 1280,
         "height": 800,
         "minWidth": 720,
-        "minHeight": 520
+        "minHeight": 520,
+        "theme": "Light"
       }
     ],
     "security": {

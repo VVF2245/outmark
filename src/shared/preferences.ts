@@ -36,14 +36,30 @@ export function saveLanguagePref(store: KeyValueStore | undefined, pref: Languag
   save(store, LANGUAGE_KEY, pref);
 }
 
-/** The remembered theme choice; "system" when none, unknown, or the storage fails. */
+const THEMES: readonly ThemePref[] = ["system", "light", "dark"];
+
+/**
+ * The remembered theme choice. The app starts light (decided by the user, 2026-12-04), so
+ * "light" is the answer when nothing valid is stored or the storage fails; following the
+ * system is a choice that is stored like the others. public/theme.js applies the same rule
+ * before the first paint.
+ */
 export function loadThemePref(store: KeyValueStore | undefined): ThemePref {
-  return load<"light" | "dark">(store, THEME_KEY, ["light", "dark"]);
+  try {
+    const value = store?.getItem(THEME_KEY);
+    return THEMES.find((option) => option === value) ?? "light";
+  } catch {
+    return "light";
+  }
 }
 
-/** Remembers `pref`; "system" forgets the choice. Never throws. */
+/** Remembers `pref`, "system" included (forgetting it would mean light). Never throws. */
 export function saveThemePref(store: KeyValueStore | undefined, pref: ThemePref): void {
-  save(store, THEME_KEY, pref);
+  try {
+    store?.setItem(THEME_KEY, pref);
+  } catch {
+    // not remembered: the window still works
+  }
 }
 
 /** "es" for `es`, `es-ES`, `es_MX`... (any case); null for any other tag. */

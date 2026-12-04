@@ -73,3 +73,16 @@ export const ErrorIcon = icon(
     <path d="M12 7.5v5.5M12 16.5h.01" />
   </>,
 );
+export const CheckIcon = icon(<path d="M5 12.5l4.5 4.5L19 7.5" />);
+export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
+export const MinusIcon = icon(<path d="M5 12h14" />);
+/** Two sliders: the advanced settings. */
+export const SlidersIcon = icon(
+  <>
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </>,
+);
+/** Circular arrow: try again. */
+export const RetryIcon = icon(<path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7" />);

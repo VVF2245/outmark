@@ -1,50 +1,89 @@
 /* ---------- Foundation: variables and themes ---------- */
 
+/* Two oranges with different jobs (decided with the user, 2026-12-04):
+   --brand  #E87518  identity: logo, icons, indicators, progress, drop zone, accents.
+                     Never small text in the light theme (3.0:1 on white).
+   --action #C2570B  primary actions only: filled buttons with white text (4.5:1, WCAG AA).
+   Contrast checked for every pair below; numbers are against the surface they sit on. */
+
 :root {
   color-scheme: light;
 
-  /* Colours: light theme */
+  /* Surfaces and text: light theme */
   --bg: #ffffff;
-  --band: #f6f6f4;
-  --line: #e5e5e2;
-  --line-strong: #cfcfca; /* borders of controls */
-  --fg: #1a1a18;
-  --muted: #5c5c57;
-  --accent: #b84f0a;
-  --accent-fg: #ffffff;
-  --focus: #b84f0a;
-  --brand: #ea6a12; /* decoration only */
-  --hover: #efefec;
-  --ok: #1b7a3a;
-  --warn: #8a5700;
-  --err: #c4162a;
+  --band: #f3f4f5;          /* panels, bands, footer */
+  --line: #dde0e3;          /* dividers */
+  --line-strong: #c5cad0;   /* table header rule, secondary button border */
+  --control-border: #82888f; /* inputs, selects, checkboxes: 3.6:1 on white, 3.25:1 on the panel */
+  --fg: #24272b;            /* 15.0:1 on white, 13.6:1 on the panel */
+  --muted: #686d74;         /* 5.2:1 on white, 4.7:1 on the panel */
+  --hover: #eceef0;         /* hover of quiet controls */
+  --row-hover: #f7f8f9;     /* hover of table and list rows */
+  --selected-bg: #24272b;   /* chosen segment */
+  --selected-fg: #ffffff;
 
-  /* Fonts: bundled in fonts.css, with system fonts as a fallback. */
+  --brand: #e87518;
+  --brand-wash: #fdf3ea;    /* very light orange behind the drop zone while dragging */
+  --action: #c2570b;
+  --action-hover: #a94b08;  /* 5.7:1 with white */
+  --action-active: #934106; /* 7.0:1 with white */
+  --on-action: #ffffff;
+  /* Focus and checked controls need 3:1 against the panel as well, which #E87518 does not
+     reach in light (2.7:1), so they take the action orange there. */
+  --focus: #c2570b;
+  --accent: var(--brand);   /* kept for progress bars and running dots */
+
+  --disabled-bg: #e9ebed;
+  --disabled-fg: #5f646b;   /* 5.0:1 on its background */
+
+  --ok: #1e7a45;            /* 4.8:1 on --ok-wash */
+  --ok-wash: #eaf5ee;
+  --warn: #8a5a00;          /* 5.9:1 on white */
+  --err: #c4283a;           /* 5.0:1 on --err-wash */
+  --err-wash: #fcedee;
+
+  /* Fonts: bundled in fonts.css, with system fonts as a fallback.
+     Lora is the editorial voice (titles, app and tool names); Inter is the working face;
+     JetBrains Mono is for things the machine reads: extensions, paths, sizes, values. */
   --font-title: "Lora", Georgia, serif;
   --font-ui: "Inter", system-ui, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", Consolas, Menlo, monospace;
 
-  /* Sizes */
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-base: 13.5px;
-  --text-md: 14px;
-  --text-title: 20px;
-  --text-hero: 28px; /* app name on the home screen */
+  /* Type scale: five sizes and three weights (400, 500, 600) */
+  --text-xs: 11px;      /* caps labels, counters */
+  --text-sm: 12px;      /* help, secondary data */
+  --text-base: 13px;    /* body and controls */
+  --text-md: 14px;      /* emphasised names */
+  --text-lg: 16px;      /* about: app name, dialog title (Lora) */
+  --text-title: 22px;   /* screen titles (Lora) */
+  --text-hero: 28px;    /* app name on the home screen (Lora) */
 
-  /* Spacing and radii */
+  /* Spacing */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
   --space-page: 20px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
 
-  --header-height: 43px;
-  --footer-height: 28px;
+  /* Corners: 4 for small tags and checkboxes, 6 for every control, 8 for the drop zone and dialogs */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* Control heights */
+  --control-sm: 26px;
+  --control: 30px;
+  --control-lg: 34px;   /* primary action */
+
+  /* Icons */
+  --icon-sm: 14px;
+  --icon: 16px;
+  --icon-lg: 18px;
+
+  --header-height: 40px;
+  --footer-height: 26px;
+  --ease: 0.12s ease;
 
   font-family: var(--font-ui);
   font-size: var(--text-base);
@@ -52,40 +91,56 @@
   background: var(--bg);
 }
 
+/* Dark theme: neutral charcoal, not an inversion. Surfaces step up in lightness
+   (background < panel < hover); the oranges do not change. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #151412;
-    --band: #1c1b19;
-    --line: #2e2d2a;
-    --line-strong: #45433f;
-    --fg: #f2f1ee;
-    --muted: #a5a39d;
-    --accent: #f0883e;
-    --accent-fg: #151412;
-    --focus: #f0883e;
-    --hover: #262522;
-    --ok: #52c27a;
+    --bg: #1b1d20;
+    --band: #24272b;
+    --line: #33373d;
+    --line-strong: #474c53;
+    --control-border: #727a83; /* 3.9:1 on the background, 3.5:1 on the panel */
+    --fg: #ecedef;             /* 14.9:1 / 12.8:1 */
+    --muted: #9ba0a7;          /* 6.4:1 / 5.7:1 */
+    --hover: #2c3035;
+    --row-hover: #212428;
+    --selected-bg: #ecedef;
+    --selected-fg: #1b1d20;
+    --brand-wash: #2b231c;
+    --focus: #e87518;          /* 5.6:1 / 5.0:1 */
+    --disabled-bg: #2c3035;
+    --disabled-fg: #a0a5ab;    /* 5.4:1 */
+    --ok: #5cc489;
+    --ok-wash: #1e2a23;
     --warn: #e3b341;
-    --err: #ff6f7d;
+    --err: #ff7482;
+    --err-wash: #2e2023;
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #151412;
-  --band: #1c1b19;
-  --line: #2e2d2a;
-  --line-strong: #45433f;
-  --fg: #f2f1ee;
-  --muted: #a5a39d;
-  --accent: #f0883e;
-  --accent-fg: #151412;
-  --focus: #f0883e;
-  --hover: #262522;
-  --ok: #52c27a;
+  --bg: #1b1d20;
+  --band: #24272b;
+  --line: #33373d;
+  --line-strong: #474c53;
+  --control-border: #727a83;
+  --fg: #ecedef;
+  --muted: #9ba0a7;
+  --hover: #2c3035;
+  --row-hover: #212428;
+  --selected-bg: #ecedef;
+  --selected-fg: #1b1d20;
+  --brand-wash: #2b231c;
+  --focus: #e87518;
+  --disabled-bg: #2c3035;
+  --disabled-fg: #a0a5ab;
+  --ok: #5cc489;
+  --ok-wash: #1e2a23;
   --warn: #e3b341;
-  --err: #ff6f7d;
+  --err: #ff7482;
+  --err-wash: #2e2023;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -97,7 +152,8 @@ body {
 }
 
 button { font: inherit; cursor: pointer; }
-button:disabled { opacity: 0.5; cursor: not-allowed; }
+/* No opacity on disabled controls: each one sets readable disabled colours (see .btn). */
+button:disabled { cursor: not-allowed; }
 
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -139,8 +195,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: var(--header-height);
+  height: var(--header-height);
   padding: 0 var(--space-3);
+  font-size: var(--text-base);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
@@ -152,17 +209,19 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   flex: none;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 var(--space-2);
+  height: var(--control);
+  padding: 0 10px;
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--fg);
 }
-.header-btn.icon-only { width: 30px; padding: 0; justify-content: center; }
+.header-btn.icon-only { width: var(--control); padding: 0; justify-content: center; }
 .header-btn:hover { background: var(--hover); }
-.header-btn[aria-current="page"] { background: var(--hover); }
+/* Current screen: a 2px identity marker underneath, on the page background (3.0:1) */
+.header-btn[aria-current="page"] { font-weight: 600; box-shadow: inset 0 -2px 0 var(--brand); }
 .header-back { flex: 0 1 auto; min-width: 0; color: var(--muted); }
+.header-back:hover { color: var(--fg); }
 .header-back svg { flex: none; }
 .header-back-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -174,7 +233,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .count {
   min-width: 18px;
   padding: 0 5px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -187,11 +246,12 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0 7px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
   font-size: var(--text-sm);
-  line-height: 18px;
+  font-weight: 500;
   white-space: nowrap;
 }
 .alert-error .dot { color: var(--err); }
@@ -214,14 +274,15 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: var(--footer-height);
+  height: var(--footer-height);
   padding: 0 var(--space-page);
   border-top: 1px solid var(--line);
   background: var(--band);
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
 }
 .footer-local { display: inline-flex; align-items: center; gap: 6px; }
+.footer-local svg { color: var(--muted); }
 .footer-version { font-family: var(--font-mono); font-size: var(--text-xs); }
 
 /* ---------- Shared screen title ---------- */
@@ -231,7 +292,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: 16px var(--space-page) 14px;
+  padding: 18px var(--space-page) 14px;
   border-bottom: 1px solid var(--line);
 }
 .screen-title-text { flex: 1 1 auto; min-width: 0; }
@@ -241,47 +302,92 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   font-size: var(--text-title);
   font-weight: 600;
   line-height: 1.25;
+  letter-spacing: -0.005em;
 }
 /* it takes the focus when a screen opens, for screen readers, but it is not a control */
 .screen-title h1:focus-visible { outline: none; }
 .screen-subtitle { margin: 4px 0 0; color: var(--muted); font-size: var(--text-base); }
 .screen-title-extra { flex: none; }
 
-/* ---------- Buttons ---------- */
+/* ---------- Buttons ----------
+   Every interactive state is drawn: rest, hover, active (pressed), focus (outline, see
+   :focus-visible) and disabled (neutral grey, never a faded orange). */
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 28px;
-  padding: 3px 12px;
+  min-height: var(--control);
+  padding: 0 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--fg);
+  font-weight: 500;
   white-space: nowrap;
 }
 .btn:hover:not(:disabled) { background: var(--hover); }
-.btn-small { min-height: 22px; padding: 0 9px; border-radius: 6px; }
-.btn-primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); font-weight: 600; }
-.btn-primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+.btn:active:not(:disabled) { background: var(--line); }
+.btn:disabled { border-color: var(--line); background: var(--disabled-bg); color: var(--disabled-fg); }
+.btn-small { min-height: var(--control-sm); padding: 0 10px; font-size: var(--text-sm); }
+
+/* The one primary action of a screen: the action orange with white text (4.5:1). */
+.btn-primary {
+  min-height: var(--control-lg);
+  padding: 0 16px;
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 600;
+}
+.btn-primary:hover:not(:disabled) { border-color: var(--action-hover); background: var(--action-hover); }
+.btn-primary:active:not(:disabled) { border-color: var(--action-active); background: var(--action-active); }
 
 /* Text button for secondary actions */
 .btn-quiet {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 24px;
-  padding: 0 6px;
+  min-height: var(--control-sm);
+  padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--muted);
+  font-weight: 500;
   white-space: nowrap;
 }
 .btn-quiet:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
+.btn-quiet:active:not(:disabled) { background: var(--line); color: var(--fg); }
+.btn-quiet:disabled { color: var(--disabled-fg); }
+
+/* High contrast keeps its own colours; disabled controls get the system grey. */
+@media (forced-colors: active) {
+  .btn:disabled, .btn-quiet:disabled { color: GrayText; border-color: GrayText; }
+  .btn:hover:not(:disabled), .btn-quiet:hover:not(:disabled) { outline: 1px solid Highlight; }
+}
+
+/* Small spinning ring for work in progress. Without motion it stays still, and the text
+   next to it always says what is happening. */
+.spinner {
+  flex: none;
+  display: inline-block;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spinner { animation: spin 0.8s linear infinite; }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: no-preference) {
-  .header-btn, .tool-row { transition: background-color 0.12s ease; }
+  .header-btn, .tool-row, .btn, .btn-quiet { transition: background-color var(--ease), border-color var(--ease), color var(--ease); }
 }
+
+/* Arrow inside a screen title: a graphic (3:1 is enough), hidden from screen readers; the
+   .sr-only copy next to it keeps the title text unchanged for them. */
+.screen-title-arrow { color: var(--brand); font-weight: 600; }

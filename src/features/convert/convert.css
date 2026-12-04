@@ -10,10 +10,16 @@
 /* with the options folded, or none, the screen uses the whole width */
 .conv-single { grid-template-columns: minmax(0, 1fr); }
 
-/* the button of the advanced settings goes under the title when both do not fit */
+/* summary and advanced button share a row; both go under the title when they do not fit */
 .conv .screen-title { flex-wrap: wrap; }
 .conv .screen-title-text { flex-basis: 240px; }
+.conv .screen-title-extra { flex: 0 1 auto; max-width: 100%; }
+.conv-title-extra { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); }
+.conv-advanced svg { flex: none; }
 .conv-advanced[aria-expanded="true"] { background: var(--hover); }
+@media (forced-colors: active) {
+  .conv-advanced[aria-expanded="true"] { border: 2px solid ButtonText; }
+}
 
 .conv-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .conv-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
@@ -30,38 +36,72 @@
   padding: 8px var(--space-page);
   border-bottom: 1px solid var(--line);
   background: var(--band);
+  font-size: var(--text-base);
 }
 .conv-batch-info { display: flex; flex-wrap: wrap; gap: 2px var(--space-4); min-width: 0; }
 .conv-batch-line { display: flex; align-items: center; flex-wrap: wrap; gap: 2px var(--space-3); }
 .conv-batch-line .muted { margin: 0; }
+.conv-batch-line strong { font-weight: 600; }
+/* progress: framed empty track (the frame is the 3:1 part), brand fill */
 .conv-progress {
   flex: none;
   width: 120px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--line);
+  height: 6px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
   overflow: hidden;
 }
-.conv-progress > span { display: block; height: 100%; background: var(--accent); }
+.conv-progress > span { display: block; height: 100%; background: var(--brand); }
 
 /* ---------- Drop zone ---------- */
 
 .conv-drop {
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  text-align: center;
+}
+.conv-drop p { margin: 0; overflow-wrap: anywhere; }
+.conv-drop-hint { font-weight: 500; }
+.conv-drop-sub { margin-top: 2px; color: var(--muted); font-size: var(--text-sm); }
+
+/* nothing in the list yet: large, vertical, centred */
+.conv-drop-large {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 26px var(--space-4);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-lg);
-  background-image: radial-gradient(var(--line) 1px, transparent 1px);
-  background-size: 12px 12px;
-  text-align: center;
+  gap: var(--space-2);
+  padding: 32px var(--space-4);
 }
-.conv-drop-hint { margin: 4px 0 0; font-weight: 500; overflow-wrap: anywhere; }
-.conv-drop-or { margin: 0; }
-.conv-drop-active { border-color: var(--accent); }
-.conv-drop-active .conv-drop-hint { color: var(--accent); }
+.conv-drop-large .conv-drop-icon { margin-bottom: 4px; }
+.conv-drop-hint { font-size: var(--text-md); }
+
+/* with files: one compact row, the button on the right */
+.conv-drop-small {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-3);
+  text-align: left;
+}
+.conv-drop-small .conv-drop-icon { flex: none; width: 28px; height: auto; }
+.conv-drop-small .conv-drop-text { flex: 1 1 auto; min-width: 0; }
+.conv-drop-small .conv-drop-hint { font-size: var(--text-base); }
+.conv-drop-small .conv-browse { flex: none; margin-left: auto; }
+
+/* dragging over: solid orange border and wash; the text stays in the normal colour */
+.conv-drop-active { border-style: solid; border-color: var(--brand); background: var(--brand-wash); }
+/* just added: green for a moment */
+.conv-drop-added { border-style: solid; border-color: var(--ok); background: var(--ok-wash); }
+.conv-drop-added .conv-drop-hint { color: var(--ok); }
+@media (forced-colors: active) {
+  .conv-drop-active { border-color: Highlight; }
+  .conv-drop-added { border-color: Highlight; border-width: 3px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .conv-drop { transition: border-color 0.15s ease, background-color 0.15s ease; }
+}
 
 /* ---------- File list ---------- */
 
@@ -80,7 +120,7 @@
   font-size: var(--text-md);
   font-weight: 600;
 }
-.conv-empty { margin: var(--space-3) 0 0; }
+.conv-empty { margin: 0; padding: var(--space-3) 0 0; border-top: 1px solid var(--line-strong); }
 
 /* wider than its container, so the lines go from side to side; the cells at both ends
    put the side padding back */
@@ -96,38 +136,68 @@
   padding: 6px var(--space-2);
   border-bottom: 1px solid var(--line-strong);
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   font-weight: 600;
+  letter-spacing: 0.1em;
   text-align: left;
+  text-transform: uppercase;
 }
 .conv-table td {
-  padding: 6px var(--space-2);
+  height: 40px;
+  padding: 0 var(--space-2);
   border-bottom: 1px solid var(--line);
   vertical-align: middle;
   overflow: hidden;
 }
 .conv-table th:first-child, .conv-table td:first-child { padding-left: var(--space-page); }
 .conv-table th.conv-num, .conv-table td.conv-num { text-align: right; }
-.conv-table td.conv-num { font-size: var(--text-sm); white-space: nowrap; }
-.conv-table td.conv-cell-remove { text-align: right; padding-right: calc(var(--space-page) - 5px); }
+.conv-table td.conv-num { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+.conv-table td.conv-cell-remove { text-align: right; padding-right: calc(var(--space-page) - 6px); }
 
-.conv-name { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.conv-file-icon { flex: none; color: var(--muted); }
-.conv-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-table tbody tr:hover, .conv-table tbody tr:focus-within { background: var(--row-hover); }
+/* orange marker on the left edge of the row under the pointer or the focus */
+.conv-table tbody tr:hover td:first-child,
+.conv-table tbody tr:focus-within td:first-child { box-shadow: inset 2px 0 0 var(--brand); }
+@media (forced-colors: active) {
+  .conv-table tbody tr:hover td:first-child,
+  .conv-table tbody tr:focus-within td:first-child {
+    box-shadow: none;
+    border-left: 2px solid Highlight;
+    padding-left: calc(var(--space-page) - 2px);
+  }
+}
+
+/* rows just added: orange wash that fades out (the timer in ToolScreen drops the class) */
+.conv-row-new { background: var(--brand-wash); }
+@media (prefers-reduced-motion: no-preference) {
+  .conv-row-new { animation: conv-fresh 1.5s ease-out forwards; }
+}
+@keyframes conv-fresh { from { background: var(--brand-wash); } to { background: transparent; } }
+
+.conv-name { display: flex; align-items: baseline; min-width: 0; }
+.conv-file-icon { flex: none; align-self: center; margin-right: var(--space-2); }
+.conv-name-stem { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.conv-name-ext { flex: none; color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
 
 .conv-remove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: var(--control);
+  height: var(--control);
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--muted);
 }
-.conv-remove:hover { background: var(--hover); color: var(--fg); }
+.conv-remove:hover, .conv-remove:focus-visible { background: var(--err-wash); color: var(--err); }
+@media (forced-colors: active) {
+  .conv-remove:hover { outline: 1px solid Highlight; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .conv-remove { transition: background-color var(--ease), color var(--ease); }
+}
 
 .conv-notice { margin: var(--space-3) 0 0; color: var(--warn); overflow-wrap: anywhere; }
 .conv-notice-error { color: var(--err); }
@@ -137,7 +207,7 @@
 .conv-bar {
   flex: none;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-4);
@@ -147,107 +217,42 @@
 }
 .conv-bar-output { flex: 1 1 320px; min-width: 0; display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
 .conv-bar-output .output-field { flex: 1 1 260px; }
-.conv-bar-label { flex: none; padding-top: 6px; font-weight: 600; }
-.conv-start { flex: none; min-height: 32px; }
-
-/* ---------- Options panel ---------- */
-
-.conv-options {
-  position: relative; /* keeps the screen reader text inside the panel's scroll */
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  border-left: 1px solid var(--line);
-  background: var(--band);
-}
-.conv-options-title {
-  margin: 0;
-  padding: 12px var(--space-4);
-  border-bottom: 1px solid var(--line);
+.conv-bar-label {
+  flex: none;
+  padding-top: 8px;
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.conv-options-body { display: flex; flex-direction: column; gap: 18px; padding: var(--space-4); }
+.conv-bar-action { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
 
-.conv-options-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  border-top: 1px solid var(--line);
-}
-/* it only holds the focus when the button that had it becomes disabled */
-.conv-options-actions:focus-visible { outline-offset: -2px; }
-.conv-save-error { flex-basis: 100%; color: var(--err); font-size: var(--text-sm); }
-.conv-save-error:empty { position: absolute; }
+.conv-status { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-1); min-width: 0; font-size: var(--text-sm); }
+.conv-status-text { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; }
+.conv-status-path { min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-status-error .conv-status-text { color: var(--err); font-weight: 500; overflow-wrap: anywhere; }
 
-.conv-option { min-width: 0; }
-fieldset.conv-group { margin: 0; padding: 0; border: 0; }
-.conv-label { display: block; margin: 0 0 6px; padding: 0; font-weight: 600; }
-.conv-group-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.conv-help { margin: 6px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.4; overflow-wrap: anywhere; }
-
-.conv-select { position: relative; }
-.conv-select select {
-  appearance: none;
-  width: 100%;
-  min-height: 30px;
-  padding: 4px 30px 4px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
+.conv-start { position: relative; flex: none; min-width: 190px; overflow: hidden; }
+/* working: neutral, with the real progress along the bottom edge */
+.btn.conv-start-processing:disabled, .btn.conv-start-starting:disabled {
+  border-color: var(--line-strong);
   background: var(--bg);
   color: var(--fg);
-  font: inherit;
-  cursor: pointer;
 }
-.conv-select select option { background: var(--bg); color: var(--fg); }
-.conv-select select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.conv-chevron {
-  position: absolute;
-  top: 50%;
-  right: 10px;
-  transform: translateY(-50%);
-  color: var(--muted);
-  pointer-events: none;
+.conv-start-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; border-top: 1px solid var(--control-border); background: transparent; }
+.conv-start-bar > span { display: block; height: 100%; background: var(--brand); }
+/* finished: not clickable, but readable, and the state is in the text too */
+.btn.conv-start-done:disabled { border-color: var(--ok); background: var(--ok-wash); color: var(--ok); }
+.btn.conv-start-error:disabled { border-color: var(--err); background: var(--err-wash); color: var(--err); }
+@media (forced-colors: active) {
+  /* three distinguishable states; the button text says the state as well */
+  .btn.conv-start-processing:disabled, .btn.conv-start-starting:disabled { color: GrayText; border-color: GrayText; }
+  .btn.conv-start-done:disabled { color: ButtonText; border: 2px solid Highlight; }
+  .btn.conv-start-error:disabled { color: ButtonText; border: 2px solid LinkText; }
+  .conv-start-bar { border-top-color: GrayText; }
+  .conv-start-bar > span { background: Highlight; }
 }
-
-.conv-box {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--bg);
-}
-.conv-group-row .conv-box { flex: 1 1 100px; }
-/* An outline over the border: high contrast would drop a shadow and change the border colour. */
-.conv-box:focus-within { outline: 2px solid var(--focus); outline-offset: -1px; }
-.conv-box-label { flex: none; color: var(--muted); }
-.conv-input {
-  flex: 1 1 auto;
-  width: 100%;
-  min-width: 0;
-  padding: 4px 0;
-  border: 0;
-  background: transparent;
-  color: var(--fg);
-  font-size: var(--text-base);
-}
-.conv-input:focus-visible { outline: none; } /* the box shows the focus */
-.conv-input::placeholder { color: var(--muted); opacity: 1; }
-label.conv-box .conv-input { text-align: right; }
-
-.conv-bool { display: flex; align-items: flex-start; gap: var(--space-2); }
-.conv-bool input { flex: none; width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--accent); }
-.conv-bool .conv-label { margin: 0; }
-.conv-help-bool { margin-left: 24px; }
 
 /* ---------- Narrow windows: one column that scrolls as a whole ---------- */
 
