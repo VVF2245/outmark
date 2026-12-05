@@ -44,7 +44,7 @@ const pdfToMd: OptionSpec[] = [
   choice("images", ["auto", "embedded", "all", "none"], "auto"),
   page("firstPage"),
   page("lastPage"),
-  choice("repeatedText", ["margins", "page", "none"], "margins"),
+  choice("repeatedText", ["margins", "page", "none"], "page"),
 ];
 
 test("md to pdf defaults give paper, margin and font size", () => {
@@ -59,8 +59,8 @@ test("numbers use the decimal separator of the language", () => {
   assert.deepEqual(summarizeOptions(mdToPdf, values), ["Carta", "Margen 2,2 cm", "10,5 pt"]);
 });
 
-test("pdf to md at its defaults shows only the type", () => {
-  assert.deepEqual(summarizeOptions(pdfToMd, defaultValues(pdfToMd)), ["Tipo auto"]);
+test("pdf to md at its defaults shows the type and what is done with repeated text", () => {
+  assert.deepEqual(summarizeOptions(pdfToMd, defaultValues(pdfToMd)), ["Tipo auto", "Repetido 1 vez"]);
 });
 
 test("options marked 'only when changed' appear when they differ", () => {
@@ -75,9 +75,10 @@ test("a choice value without a short text falls back to the label of the choice"
 
 test("per-file page range: both, one, or none", () => {
   const base = defaultValues(pdfToMd);
-  assert.deepEqual(summarizeOptions(pdfToMd, { ...base, firstPage: 3, lastPage: 10 }), ["Tipo auto", "Págs. 3–10"]);
-  assert.deepEqual(summarizeOptions(pdfToMd, { ...base, firstPage: 3 }), ["Tipo auto", "Desde la pág. 3"]);
-  assert.deepEqual(summarizeOptions(pdfToMd, { ...base, lastPage: 10 }), ["Tipo auto", "Hasta la pág. 10"]);
+  const line = (range: Record<string, number>) => summarizeOptions(pdfToMd, { ...base, ...range });
+  assert.deepEqual(line({ firstPage: 3, lastPage: 10 }), ["Tipo auto", "Págs. 3–10", "Repetido 1 vez"]);
+  assert.deepEqual(line({ firstPage: 3 }), ["Tipo auto", "Desde la pág. 3", "Repetido 1 vez"]);
+  assert.deepEqual(line({ lastPage: 10 }), ["Tipo auto", "Hasta la pág. 10", "Repetido 1 vez"]);
 });
 
 test("a number without a template shows the label, the value and the unit when there is one", () => {

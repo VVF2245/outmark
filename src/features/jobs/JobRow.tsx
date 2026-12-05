@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { hasWarnings, isInfo } from "../../shared/batch";
+import { groupWarnings, hasWarnings, isInfo, warningText } from "../../shared/batch";
 import { baseName } from "../../shared/files";
 import { errorMessage } from "../../shared/errors";
 import { t } from "../../shared/i18n";
@@ -38,7 +38,7 @@ export function JobRow({ job, waiting, notice, onCancel, onRetry, onReveal }: Pr
   const id = useId();
   const nameId = `${id}-name`;
   const warnings = hasWarnings(job);
-  const report = status.state === "succeeded" ? status.outcome.report.warnings : [];
+  const report = status.state === "succeeded" ? groupWarnings(status.outcome.report.warnings) : [];
   const outputs = status.state === "succeeded" ? status.outcome.outputs : [];
   const inline = outputs.length === 1 ? outputs[0] : undefined;
   const cancellable = status.state === "queued" || status.state === "running";
@@ -124,7 +124,7 @@ export function JobRow({ job, waiting, notice, onCancel, onRetry, onReveal }: Pr
               return (
                 <li key={i} className={`job-note ${info ? "job-info" : "job-warn"}`}>
                   {info ? <InfoIcon /> : <WarningIcon size={14} />}
-                  <span>{t(`warning.${w.code}`, { detail: w.detail, page: w.page ?? "" })}</span>
+                  <span>{warningText(w, t)}</span>
                 </li>
               );
             })}

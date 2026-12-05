@@ -39,10 +39,11 @@ Version 0.1.0 is in Spanish. Later versions are in Spanish and English: they sta
 | **Notes, articles and books** | Headings, paragraphs, lists, code blocks and multi-column text in reading order |
 | **Slide decks** | One section per slide, with its title and nested bullets |
 | **Tables** | Markdown tables, with numeric columns aligned |
+| **Tables of contents** | A nested list, with the page numbers of the PDF |
 | **Images** | PNG files linked from the document; logos and tiny icons are filtered out, unless you ask for all of them |
 | **Diagrams on slides** | A picture of the whole slide, so the drawing is not lost |
 
-OutMark detects whether a PDF is a document or a slide deck, and you can always choose yourself. Repeated headers, footers and page numbers can be removed. Text that repeats elsewhere on the page, such as a stamp, can be kept only the first time. You can also convert only a range of pages.
+OutMark detects whether a PDF is a document or a slide deck, and you can always choose yourself. By default, text that repeats on many pages, such as headers, footers, page numbers or a stamp, is kept only the first time, and the report says how many lines were removed. You can choose to remove it only from the margins, or to keep everything. You can also convert only a range of pages.
 
 ### Markdown → PDF
 
@@ -82,6 +83,7 @@ Reading structure from a PDF is heuristic, so OutMark tells you what it could no
 - **No OCR:** scanned or handwritten PDFs have no text to extract.
 - **Formatting:** bold and italic are not kept when reading a PDF.
 - **Tables:** merged cells, cells with several lines in the body of a table and tables that cross a page are not understood. A header whose cells take several lines is joined, and the report says so to let you check it. Tables on slides stay as text, with a warning.
+- **Tables of contents:** only those with dot leaders are recognised, in documents (not in slides). A page footer that is kept splits the list in two.
 - **Images:** they are placed after the text of their page, not at their exact position. Some figures embedded by LaTeX are not found.
 - **Columns:** Markdown has no columns, so multi-column text becomes a single column in reading order. This is checked with LaTeX and official gazette PDFs, not with Word or InDesign files.
 - **Unsigned builds:** Windows and macOS show a security warning the first time you open the app.

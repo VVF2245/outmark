@@ -46,7 +46,7 @@ fn assert_size(actual: f32, expected: f32) {
 #[test]
 fn committed_pdfs_match_their_typst_sources() {
     let Some(location) = test_support::pdfium() else { return };
-    for name in ["slides", "notes", "twocol", "table", "clauses", "images", "diagram", "repeated", "multiline-header"] {
+    for name in ["slides", "notes", "twocol", "table", "clauses", "images", "diagram", "repeated", "multiline-header", "toc"] {
         let source = std::fs::read_to_string(fixtures_dir().join(format!("{name}.typ"))).unwrap();
         let fresh = compile_typst(&source, super::images::fixture_assets()).expect("fixture source compiles");
         let committed = lines_of(&location, PdfSource::Path(&fixtures_dir().join(format!("{name}.pdf"))));
@@ -829,4 +829,20 @@ fn a_diagram_drawn_with_shapes_is_counted_and_rendered() {
     let renders = render_pages(&location, PdfSource::Path(&path), &[1], RENDER_WIDTH_PX).unwrap();
     let decoded = image::load_from_memory(&renders[0].1).expect("a valid PNG");
     assert_eq!(decoded.width(), RENDER_WIDTH_PX);
+}
+
+#[test]
+fn a_table_of_contents_is_read_as_a_nested_list() {
+    use crate::markdown_writer::to_markdown;
+    use crate::pdf_reader::notes::{NoteOptions, notes_to_document};
+
+    let Some(pages) = read("toc.pdf") else { return };
+    let (document, warnings) = notes_to_document(&pages, NoteOptions::default());
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let text = to_markdown(&document, "toc_images").text;
+    // nested by section number, with the page kept and the wrapped title in one entry
+    assert!(text.contains("- 3 Tareas 4\n  - 3.1 Preparación del huerto 4\n"), "{text}");
+    assert!(text.contains("en el jardín comunitario 6"), "{text}");
+    assert!(text.contains("# 1 Objeto del documento\n"), "{text}");
+    assert_golden("toc.expected.md", &text);
 }

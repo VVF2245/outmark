@@ -14,6 +14,7 @@ pub mod slides;
 pub mod tables;
 #[doc(hidden)]
 pub mod testing;
+mod toc;
 
 pub use glyphs::{Glyph, PageGlyphs, extract_pages, extract_pages_with};
 pub use lines::{Line, PageLines, group_lines};

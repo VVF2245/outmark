@@ -105,9 +105,9 @@ impl ImagesMode {
 /// The `repeatedText` option. Anything unknown is the default.
 fn repeated_text_option(request: &ConversionRequest) -> RepeatedText {
     match request.text_option("repeatedText") {
-        Some("page") => RepeatedText::FirstOnly,
+        Some("margins") => RepeatedText::Margins,
         Some("none") => RepeatedText::Keep,
-        _ => RepeatedText::Margins,
+        _ => RepeatedText::FirstOnly,
     }
 }
 
@@ -199,7 +199,7 @@ impl Tool for PdfToMd {
                                 help: Some(format!("repeatedText.{m}.help")),
                             })
                             .collect(),
-                        default: "margins".to_string(),
+                        default: "page".to_string(),
                     },
                     per_file: false,
                 },
@@ -397,7 +397,9 @@ mod tests {
         let Some(tool) = tool() else { return };
         let out = TempDir::new("pdf-md-golden");
 
-        let outcome = run(&tool, &request(&fixture("slides.pdf"), out.path(), &[])).unwrap();
+        // the golden file is shared with the engine tests, which remove only the margins
+        let margins = [("repeatedText", OptionValue::Text("margins".into()))];
+        let outcome = run(&tool, &request(&fixture("slides.pdf"), out.path(), &margins)).unwrap();
 
         assert_eq!(outcome.outputs.len(), 1);
         assert!(outcome.outputs[0].ends_with("slides.md"));
@@ -448,9 +450,9 @@ mod tests {
         let out = TempDir::new("pdf-md-repeated");
         // (option, stamp count, slide footer count, removed lines in the report)
         let cases = [
-            (None, 10, 0, None),
+            (None, 1, 1, Some("36")),
             (Some("margins"), 10, 0, None),
-            (Some("something else"), 10, 0, None),
+            (Some("something else"), 1, 1, Some("36")),
             (Some("page"), 1, 1, Some("36")),
             (Some("none"), 10, 8, None),
         ];
