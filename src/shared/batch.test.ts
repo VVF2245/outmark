@@ -2,7 +2,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Job } from "./ipc/bindings/Job.ts";
-import { groupByBatch, hasWarnings, isInfo, reportText, stableOrder, summarize, waitingJobs } from "./batch.ts";
+import {
+  groupByBatch,
+  groupWarnings,
+  hasWarnings,
+  isInfo,
+  reportText,
+  stableOrder,
+  summarize,
+  waitingJobs,
+  warningText,
+} from "./batch.ts";
+import { setLanguage, t } from "./i18n/index.ts";
 
 function job(id: string, batch: string, status: Job["status"], input = `C:\\docs\\f${id}.pdf`): Job {
   return { id, toolId: "pdf_to_md", input, batch, createdAt: 0, status };
@@ -61,7 +72,7 @@ test("explanations do not count as warnings, and the counts add up to the total"
   assert.equal(s.succeeded + s.withWarnings + s.failed + s.cancelled, s.total);
 });
 
-test("a joined table header only explains what was done; an unclear table is a warning", () => {
+test("a joined header and removed repeats only explain what was done; an unclear table is a warning", () => {
   assert.equal(isInfo("tableHeaderJoined"), true);
   assert.equal(isInfo("repeatedTextRemoved"), true);
   assert.equal(isInfo("tableLowConfidence"), false);
@@ -123,4 +134,52 @@ test("the report lists each file with its result, warnings and errors", () => {
       "  error:corrupt",
     ].join("\n"),
   );
+});
+
+const on = (code: string, page: number | null, detail = "") => ({ code, detail, page });
+
+test("the same warning on several pages is one line that lists them", () => {
+  const entries = groupWarnings([
+    on("tableCandidate", 12),
+    on("repeatedTextRemoved", null, "36"),
+    on("tableLowConfidence", 5),
+    on("tableCandidate", 3),
+    on("tableCandidate", 12),
+    on("htmlIgnored", null, "<br>"),
+    on("htmlIgnored", null, "<br>"),
+  ]);
+  assert.deepEqual(
+    entries.map((e) => [e.code, e.pages]),
+    [
+      ["tableCandidate", [3, 12]],
+      ["repeatedTextRemoved", []],
+      ["tableLowConfidence", [5]],
+      ["htmlIgnored", []],
+      ["htmlIgnored", []],
+    ],
+  );
+});
+
+test("several pages use the plural text, one page the usual one", () => {
+  setLanguage("es");
+  const [many] = groupWarnings([on("tableLowConfidence", 2), on("tableLowConfidence", 4), on("tableLowConfidence", 9)]);
+  assert.equal(
+    warningText(many, t),
+    "Las tablas de las páginas 2, 4 y 9 tienen celdas vacías o columnas poco claras: revísalas.",
+  );
+  const [one] = groupWarnings([on("tableLowConfidence", 2)]);
+  assert.equal(warningText(one, t), "La tabla de la página 2 tiene celdas vacías o columnas poco claras: revísala.");
+});
+
+test("every warning about a page has a text for several pages in both languages", () => {
+  const codes = ["emptySlide", "pageRendered", "tableLowConfidence", "tableHeaderJoined", "tableCandidate", "tableInSlide"];
+  for (const language of ["es", "en"] as const) {
+    setLanguage(language);
+    for (const code of codes) {
+      const text = warningText({ code, detail: "", pages: [1, 2] }, t);
+      assert.notEqual(text, `warning.${code}.pages`, language);
+      assert.ok(!text.includes("{"), text);
+    }
+  }
+  setLanguage("es");
 });

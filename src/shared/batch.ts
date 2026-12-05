@@ -2,6 +2,7 @@
 // Types come from the generated bindings: importing the IPC module would load Tauri.
 import type { Job } from "./ipc/bindings/Job";
 import type { ConversionError } from "./ipc/bindings/ConversionError";
+import type { ConversionWarning } from "./ipc/bindings/ConversionWarning";
 
 export interface BatchSummary {
   batch: string;
@@ -41,6 +42,48 @@ export function hasWarnings(job: Job): boolean {
     job.status.state === "succeeded" &&
     job.status.outcome.report.warnings.some((warning) => !isInfo(warning.code))
   );
+}
+
+/** A line of a report: one warning, or the same one on several pages. */
+export interface ReportEntry {
+  code: string;
+  detail: string;
+  /** Pages it is about, ascending and without repeats; empty for a warning about no page. */
+  pages: number[];
+}
+
+/** Puts together the warnings that differ only in their page, where the first of them was.
+ * Warnings about no page are left as they are. */
+export function groupWarnings(warnings: readonly ConversionWarning[]): ReportEntry[] {
+  const entries: ReportEntry[] = [];
+  const byKind = new Map<string, ReportEntry>();
+  for (const { code, detail, page } of warnings) {
+    if (page === null) {
+      entries.push({ code, detail, pages: [] });
+      continue;
+    }
+    const kind = JSON.stringify([code, detail]);
+    const entry = byKind.get(kind);
+    if (!entry) {
+      const first = { code, detail, pages: [page] };
+      byKind.set(kind, first);
+      entries.push(first);
+    } else if (!entry.pages.includes(page)) {
+      entry.pages.push(page);
+      entry.pages.sort((a, b) => a - b);
+    }
+  }
+  return entries;
+}
+
+/** The text of a report line. Several pages use the key `warning.<code>.pages`. */
+export function warningText(
+  { code, detail, pages }: ReportEntry,
+  translate: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  if (pages.length < 2) return translate(`warning.${code}`, { detail, page: pages[0] ?? "" });
+  const list = `${pages.slice(0, -1).join(", ")}${translate("list.and")}${pages[pages.length - 1]}`;
+  return translate(`warning.${code}.pages`, { detail, pages: list });
 }
 
 /** Groups jobs by batch. Batches and the jobs inside them keep the order they arrived in. */
@@ -115,8 +158,8 @@ export function reportText(
     lines.push(`${fileName(job.input)}: ${translate(`jobs.${status.state}`)}`);
     if (status.state === "succeeded") {
       for (const path of status.outcome.outputs) lines.push(`  ${translate("jobs.output")}: ${path}`);
-      for (const w of status.outcome.report.warnings) {
-        lines.push(`  ${translate(`warning.${w.code}`, { detail: w.detail, page: w.page ?? "" })}`);
+      for (const entry of groupWarnings(status.outcome.report.warnings)) {
+        lines.push(`  ${warningText(entry, translate)}`);
       }
     }
     if (status.state === "failed") lines.push(`  ${error(status.error)}`);
