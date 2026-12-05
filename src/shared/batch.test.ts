@@ -63,6 +63,7 @@ test("explanations do not count as warnings, and the counts add up to the total"
 
 test("a joined table header only explains what was done; an unclear table is a warning", () => {
   assert.equal(isInfo("tableHeaderJoined"), true);
+  assert.equal(isInfo("repeatedTextRemoved"), true);
   assert.equal(isInfo("tableLowConfidence"), false);
 });
 

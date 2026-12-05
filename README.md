@@ -43,7 +43,7 @@ Version 0.1.0 is in Spanish. Later versions are in Spanish and English: they sta
 | **Images** | PNG files linked from the document; logos and tiny icons are filtered out, unless you ask for all of them |
 | **Diagrams on slides** | A picture of the whole slide, so the drawing is not lost |
 
-OutMark detects whether a PDF is a document or a slide deck, and you can always choose yourself. Repeated headers, footers and page numbers can be removed. Text that repeats elsewhere on the page, such as a stamp, can be kept only the first time. You can also convert only a range of pages.
+OutMark detects whether a PDF is a document or a slide deck, and you can always choose yourself. By default, text that repeats on many pages, such as headers, footers, page numbers or a stamp, is kept only the first time, and the report says how many lines were removed. You can choose to remove it only from the margins, or to keep everything. You can also convert only a range of pages.
 
 ### Markdown → PDF
 

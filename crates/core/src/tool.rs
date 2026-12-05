@@ -145,7 +145,7 @@ pub struct ConversionWarning {
 /// an image...). A file that has nothing else is not "with warnings". The window keeps the same
 /// list as `INFO_CODES` in `src/shared/batch.ts`; a test keeps the two equal.
 pub const INFO_WARNING_CODES: &[&str] =
-    &["modeChosenNotes", "modeChosenSlides", "pageRendered", "tableHeaderJoined"];
+    &["modeChosenNotes", "modeChosenSlides", "pageRendered", "tableHeaderJoined", "repeatedTextRemoved"];
 
 impl ConversionWarning {
     /// `true` when the warning only explains what was done and needs no review.

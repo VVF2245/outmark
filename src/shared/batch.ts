@@ -23,7 +23,13 @@ export interface BatchSummary {
 
 /** Report entries that only explain what was done. They are always shown, but a file that
  * has nothing else is not "with warnings" (with automatic mode, almost every PDF has one). */
-const INFO_CODES: readonly string[] = ["modeChosenNotes", "modeChosenSlides", "pageRendered", "tableHeaderJoined"];
+const INFO_CODES: readonly string[] = [
+  "modeChosenNotes",
+  "modeChosenSlides",
+  "pageRendered",
+  "tableHeaderJoined",
+  "repeatedTextRemoved",
+];
 
 export function isInfo(code: string): boolean {
   return INFO_CODES.includes(code);
