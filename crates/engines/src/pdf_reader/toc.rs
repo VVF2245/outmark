@@ -51,22 +51,39 @@ struct Run {
 
 /// The indexes in `lines`, in order and without overlap.
 ///
-/// A run of [`MIN_ENTRIES`] entries is an index. A shorter run counts only on the same page as
-/// one of those, or the page before or after it: the rest of an index that a footer or a page
-/// break cut off.
+/// A run of [`MIN_ENTRIES`] entries is an index. A shorter run counts only when it looks like
+/// the rest of one that a footer or a page break cut off (see [`continues`]).
 pub(super) fn detect(lines: &[TocLine]) -> Vec<TocSpan> {
     let runs = runs(lines);
-    let pages = |run: &Run| (lines[run.start].line.page, lines[run.end - 1].line.page);
-    let accepted: Vec<(u32, u32)> =
-        runs.iter().filter(|r| r.entries.len() >= MIN_ENTRIES).map(pages).collect();
+    let accepted: Vec<&Run> = runs.iter().filter(|r| r.entries.len() >= MIN_ENTRIES).collect();
     runs.iter()
         .filter(|run| {
-            let (first, last) = pages(run);
-            run.entries.len() >= MIN_ENTRIES
-                || accepted.iter().any(|(a, b)| first <= b + 1 && last + 1 >= *a)
+            run.entries.len() >= MIN_ENTRIES || accepted.iter().any(|index| continues(lines, run, index))
         })
         .map(|run| span(lines, run))
         .collect()
+}
+
+/// `rest` is on the same page as `index`, or the page before or after it, and is written like
+/// it: with section numbers if the index has them; else with the size and left edge of one of
+/// its entries. A lone `Total ..... 5` near an index is not part of it.
+fn continues(lines: &[TocLine], rest: &Run, index: &Run) -> bool {
+    let pages = |run: &Run| (lines[run.start].line.page, lines[run.end - 1].line.page);
+    let ((first, last), (from, to)) = (pages(rest), pages(index));
+    if !(first <= to + 1 && last + 1 >= from) {
+        return false;
+    }
+    let numbered = |&(start, _): &(usize, usize)| section_depth(lines[start].text).is_some();
+    if index.entries.iter().any(numbered) {
+        return rest.entries.iter().all(numbered);
+    }
+    rest.entries.iter().all(|&(start, _)| {
+        let a = lines[start].line;
+        index.entries.iter().any(|&(other, _)| {
+            let b = lines[other].line;
+            (a.size - b.size).abs() < SAME_SIZE && (a.left - b.left).abs() <= INDENT_STEP * a.size
+        })
+    })
 }
 
 fn runs(lines: &[TocLine]) -> Vec<Run> {
@@ -306,6 +323,33 @@ mod tests {
         ];
         let starts: Vec<usize> = found(&rows).iter().map(|s| s.start).collect();
         assert_eq!(starts, [0, 4]);
+    }
+
+    #[test]
+    fn the_rest_of_a_numbered_index_has_numbers_too() {
+        let rows = |rest: &'static str| {
+            [
+                (1, 70.0, "1 Uno 1", true),
+                (1, 70.0, "2 Dos 2", true),
+                (1, 70.0, "3 Tres 3", true),
+                (1, 70.0, "pie de página", false),
+                (2, 70.0, rest, true),
+            ]
+        };
+        assert_eq!(found(&rows("4 Cuatro 4")).len(), 2);
+        assert_eq!(found(&rows("Total 5")).len(), 1);
+    }
+
+    #[test]
+    fn the_rest_of_an_index_without_numbers_keeps_its_margin() {
+        let spans = found(&[
+            (1, 70.0, "Uno 1", true),
+            (1, 70.0, "Dos 2", true),
+            (1, 70.0, "Tres 3", true),
+            (1, 70.0, "texto", false),
+            (2, 300.0, "Total 5", true),
+        ]);
+        assert_eq!(spans.len(), 1);
     }
 
     #[test]

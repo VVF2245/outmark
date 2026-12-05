@@ -841,11 +841,8 @@ fn a_table_of_contents_is_read_as_a_nested_list() {
     assert!(warnings.is_empty(), "{warnings:?}");
     let text = to_markdown(&document, "toc_images").text;
     // nested by section number, with the page kept and the wrapped title in one entry
-    assert!(text.contains("- 3 Tareas 4
-  - 3.1 Preparación del huerto 4
-"), "{text}");
+    assert!(text.contains("- 3 Tareas 4\n  - 3.1 Preparación del huerto 4\n"), "{text}");
     assert!(text.contains("en el jardín comunitario 6"), "{text}");
-    assert!(text.contains("# 1 Objeto del documento
-"), "{text}");
+    assert!(text.contains("# 1 Objeto del documento\n"), "{text}");
     assert_golden("toc.expected.md", &text);
 }

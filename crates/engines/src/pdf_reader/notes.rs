@@ -96,7 +96,7 @@ pub fn notes_to_document(pages: &[PageLines], options: NoteOptions) -> (Document
                 (text.trim().to_string(), leader)
             };
             if !text.trim().is_empty() {
-                items.push(Item { line, text, leader, right: line.right, small_tail: false });
+                items.push(Item { line, text, leader, right: line.right, small_tail: false, parts: 1 });
             }
         }
     }
@@ -107,11 +107,7 @@ pub fn notes_to_document(pages: &[PageLines], options: NoteOptions) -> (Document
 
     // Indexes and tables first: their lines are entries and cells, not text, so they are not
     // merged or counted. Tables are searched in the stretches between the indexes.
-    let indexes = {
-        let lines: Vec<TocLine> =
-            items.iter().map(|i| TocLine { line: i.line, text: &i.text, leader: i.leader }).collect();
-        toc::detect(&lines)
-    };
+    let indexes = find_indexes(&items, body);
     let mut split = Split::default();
     let mut remaining = items.into_iter();
     let mut taken = 0;
@@ -157,6 +153,7 @@ fn warning(code: &str, page: u32) -> ConversionWarning {
     ConversionWarning { code: code.to_string(), detail: String::new(), page: Some(page) }
 }
 
+#[derive(Clone)]
 struct Item<'a> {
     line: &'a Line,
     text: String,
@@ -167,6 +164,35 @@ struct Item<'a> {
     /// The last part merged in was set smaller than the body (a superscript or subscript):
     /// the text that follows it continues the same line.
     small_tail: bool,
+    /// How many lines of the page this item holds.
+    parts: usize,
+}
+
+/// The indexes among `items`, as ranges of them.
+///
+/// They are searched with the superscripts already joined to their line, or an entry with one
+/// would be cut in pieces. An index is often set bigger than the body, so the sizes are
+/// compared with that of its own lines.
+fn find_indexes(items: &[Item], body: f32) -> Vec<TocSpan> {
+    let mut sizes: Vec<f32> = items.iter().filter(|i| i.leader).map(|i| i.line.size).collect();
+    if sizes.is_empty() {
+        return Vec::new();
+    }
+    sizes.sort_by(f32::total_cmp);
+    let joined = merge_inline_runs(items.to_vec(), sizes[sizes.len() / 2].max(body));
+    // where each joined item starts in `items`, and where the last one ends
+    let mut starts = vec![0];
+    for item in &joined {
+        starts.push(starts[starts.len() - 1] + item.parts);
+    }
+    let lines: Vec<TocLine> =
+        joined.iter().map(|i| TocLine { line: i.line, text: &i.text, leader: i.leader }).collect();
+    let mut indexes = toc::detect(&lines);
+    for index in &mut indexes {
+        index.start = starts[index.start];
+        index.end = starts[index.end];
+    }
+    indexes
 }
 
 /// A block whose lines were taken out of the running text.
@@ -247,6 +273,8 @@ fn merge_inline_runs<'a>(items: Vec<Item<'a>>, body: f32) -> Vec<Item<'a>> {
             prev.text.push(' ');
             prev.text.push_str(item.text.trim_start());
             prev.right = item.right;
+            prev.leader |= item.leader;
+            prev.parts += item.parts;
             prev.small_tail = item.line.size < body * SCRIPT_SIZE_FACTOR;
         } else {
             out.push(item);
@@ -654,7 +682,33 @@ mod tests {
     }
 
     fn item(line: &Line) -> Item<'_> {
-        Item { line, text: line.text.clone(), leader: false, right: line.right, small_tail: false }
+        Item { line, text: line.text.clone(), leader: false, right: line.right, small_tail: false, parts: 1 }
+    }
+
+    #[test]
+    fn an_index_entry_cut_by_a_superscript_stays_one_entry() {
+        // an index set bigger than the body; the second entry has a raised `2`
+        let lines = vec![
+            text_line("1 Terreno....... 3", 72.0, 700.0, 12.0),
+            text_line("2 Riego por m", 72.0, 680.0, 12.0),
+            text_line("2", 150.0, 684.0, 8.0),
+            text_line("a goteo....... 4", 154.0, 680.0, 12.0),
+            text_line("3 Abono....... 5", 72.0, 660.0, 12.0),
+        ];
+        let items: Vec<Item> = lines
+            .iter()
+            .map(|l| {
+                let (text, leader) = strip_dot_leaders(&l.text);
+                Item { text, leader, ..item(l) }
+            })
+            .collect();
+
+        let indexes = find_indexes(&items, 10.0);
+
+        assert_eq!(indexes.len(), 1);
+        assert_eq!((indexes[0].start, indexes[0].end), (0, 5));
+        let entries: Vec<String> = indexes[0].entries.iter().map(|e| e.lines.join(" ")).collect();
+        assert_eq!(entries, ["1 Terreno 3", "2 Riego por m 2 a goteo 4", "3 Abono 5"]);
     }
 
     #[test]
