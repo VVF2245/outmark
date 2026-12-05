@@ -3279,7 +3279,7 @@ dependencies = [
 
 [[package]]
 name = "outmark"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "outmark-core",
  "outmark-tools",
@@ -3295,7 +3295,7 @@ dependencies = [
 
 [[package]]
 name = "outmark-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3305,7 +3305,7 @@ dependencies = [
 
 [[package]]
 name = "outmark-engines"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "image",
  "outmark-core",
@@ -3321,7 +3321,7 @@ dependencies = [
 
 [[package]]
 name = "outmark-tools"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "outmark-core",
  "outmark-engines",
