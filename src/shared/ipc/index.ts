@@ -129,6 +129,8 @@ export interface ShellMenuStatus {
   available: boolean;
   installed: boolean;
   asked: boolean;
+  /** The uninstaller of a version installed before took the menu away: put it back. */
+  restore: boolean;
 }
 
 /** Texts of the menu entries, already translated: `convert` is by tool id. */

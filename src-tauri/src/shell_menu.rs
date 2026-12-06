@@ -7,7 +7,10 @@
 //! registry is decided by the pure functions below (tested); the code that really reads or writes
 //! the registry is small, `cfg(windows)` and never called from tests.
 
+use std::path::PathBuf;
+
 use outmark_core::{ConversionError, ToolDescriptor};
+use outmark_tools::{Registry, ToolsConfig};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
@@ -16,6 +19,14 @@ use crate::settings::SettingsStore;
 
 /// Key of `options.json` that is `true` once the first-launch question was answered.
 const ASKED_KEY: &str = "shellMenuAsked";
+
+/// Key of `options.json` that is `true` when the uninstaller took the menu away. Installing a
+/// new version over the old one uninstalls the old one first, so the next start puts it back.
+const RESTORE_KEY: &str = "shellMenuRestore";
+
+/// The flag the uninstaller runs the program with, before it deletes it (see
+/// [`uninstall_cleanup`]). `src-tauri/windows/installer-hooks.nsh` writes it too: change both.
+pub const UNINSTALL_FLAG: &str = "--uninstall-cleanup";
 
 /// Where the menu entries of one file extension live, below `HKCU`.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -82,6 +93,8 @@ pub struct ShellMenuStatus {
     pub installed: bool,
     /// The first-launch question was already answered.
     pub asked: bool,
+    /// The uninstaller of a version installed before took the menu away: put it back.
+    pub restore: bool,
 }
 
 /// `"<exe>" --<verb> <tool> "%1"` for convert and open. The exe is always quoted: the install
@@ -253,6 +266,12 @@ fn needs_repair(stored: Option<&str>, expected: &str) -> bool {
     stored.is_none_or(|s| !s.eq_ignore_ascii_case(expected))
 }
 
+/// Whether a stored `command` is this program's: the one the menu writes for it.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn runs_here(stored: Option<&str>, expected: &str) -> bool {
+    stored.is_some() && !needs_repair(stored, expected)
+}
+
 #[cfg(windows)]
 mod registry {
     use std::io;
@@ -328,6 +347,18 @@ mod registry {
         extensions(tools).iter().any(|(ext, _)| hkcu.open_subkey(submenu_key(ext)).is_ok())
     }
 
+    /// Whether some entry runs `exe`, and not another copy of OutMark.
+    pub fn runs(tools: &[ToolDescriptor], exe: &str) -> bool {
+        let hkcu = hkcu();
+        entries(tools, exe).iter().any(|entry| {
+            let stored = hkcu
+                .open_subkey(format!(r"{}\command", entry.key))
+                .and_then(|command| command.get_value::<String, _>(""))
+                .ok();
+            runs_here(stored.as_deref(), &entry.command)
+        })
+    }
+
     /// Points the existing entries at `exe` when they point elsewhere. Keeps `MUIVerb`; entries
     /// that do not exist are not created (the user removed the menu or never added it).
     #[cfg_attr(debug_assertions, allow(dead_code))]
@@ -372,6 +403,10 @@ mod registry {
     pub fn installed(_tools: &[ToolDescriptor]) -> bool {
         false
     }
+
+    pub fn runs(_tools: &[ToolDescriptor], _exe: &str) -> bool {
+        false
+    }
 }
 
 fn internal(e: impl std::fmt::Display) -> ConversionError {
@@ -385,16 +420,62 @@ fn current_exe() -> Result<String, ConversionError> {
 }
 
 fn status(jobs: &JobManager, settings: &SettingsStore) -> ShellMenuStatus {
+    let data = settings.read();
+    let flag = |key: &str| data.get(key).and_then(|v| v.as_bool()).unwrap_or(false);
     ShellMenuStatus {
         available: cfg!(windows),
         installed: registry::installed(&jobs.tools()),
-        asked: settings.read().get(ASKED_KEY).and_then(|v| v.as_bool()).unwrap_or(false),
+        asked: flag(ASKED_KEY),
+        restore: flag(RESTORE_KEY),
     }
 }
 
 fn mark_asked(settings: &SettingsStore) -> Result<(), ConversionError> {
     settings.update(|data| data.insert(ASKED_KEY.to_string(), true.into())).map_err(internal)?;
     Ok(())
+}
+
+/// The menu was added or removed by hand: there is nothing left to put back.
+fn forget_restore(settings: &SettingsStore) -> Result<(), ConversionError> {
+    if settings.read().contains_key(RESTORE_KEY) {
+        settings.update(|data| data.remove(RESTORE_KEY)).map_err(internal)?;
+    }
+    Ok(())
+}
+
+/// Removes the menu with `remove`, and then remembers that it was there.
+fn cleanup(remove: impl FnOnce() -> std::io::Result<()>, settings: &SettingsStore) -> std::io::Result<()> {
+    remove()?;
+    settings.update(|data| {
+        data.insert(RESTORE_KEY.to_string(), true.into());
+    })
+}
+
+/// Tauri's `app_config_dir`, worked out without an app: `%APPDATA%\<identifier>` on Windows.
+fn config_dir(identifier: &str) -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join(identifier))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = identifier;
+        None
+    }
+}
+
+/// What the uninstaller runs before it deletes the program ([`UNINSTALL_FLAG`]): the menu
+/// entries would point at a program that is gone, so they are removed, and `options.json`
+/// remembers that they were there. A menu that runs another copy (the portable one) is left
+/// alone. It runs before Tauri starts, so it never reaches a copy of OutMark that is open.
+pub fn uninstall_cleanup(identifier: &str) -> Result<(), ConversionError> {
+    let tools = Registry::new(&ToolsConfig::default()).descriptors();
+    let keys = keys_to_remove(&tools, identifier)?;
+    if !registry::runs(&tools, &current_exe()?) {
+        return Ok(());
+    }
+    let dir = config_dir(identifier).ok_or_else(|| internal("no settings folder"))?;
+    cleanup(|| registry::remove(&keys), &SettingsStore::in_dir(&dir)).map_err(internal)
 }
 
 #[tauri::command]
@@ -420,7 +501,13 @@ pub fn shell_menu_add(
     let exe = current_exe()?;
     let plan = plan_add(&jobs.tools(), &exe, &app.config().identifier, &labels)?;
     registry::add(&plan).map_err(internal)?;
-    mark_asked(&settings)?;
+    // answered, and nothing left to put back
+    settings
+        .update(|data| {
+            data.insert(ASKED_KEY.to_string(), true.into());
+            data.remove(RESTORE_KEY);
+        })
+        .map_err(internal)?;
     Ok(status(&jobs, &settings))
 }
 
@@ -449,6 +536,7 @@ pub fn shell_menu_remove(
 ) -> Result<ShellMenuStatus, ConversionError> {
     let keys = keys_to_remove(&jobs.tools(), &app.config().identifier)?;
     registry::remove(&keys).map_err(internal)?;
+    forget_restore(&settings)?;
     Ok(status(&jobs, &settings))
 }
 
@@ -637,8 +725,57 @@ mod tests {
             available: true,
             installed: false,
             asked: true,
+            restore: false,
         })
         .unwrap();
-        assert_eq!(json, r#"{"available":true,"installed":false,"asked":true}"#);
+        assert_eq!(json, r#"{"available":true,"installed":false,"asked":true,"restore":false}"#);
+    }
+
+    /// A fresh empty folder under the system temp folder, removed when dropped.
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("outmark-menu-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            Self(dir)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn the_uninstaller_removes_the_menu_and_remembers_it() {
+        let dir = TempDir::new("cleanup");
+        let settings = SettingsStore::in_dir(&dir.0);
+        let mut removed = false;
+        cleanup(|| { removed = true; Ok(()) }, &settings).unwrap();
+        assert!(removed);
+        assert_eq!(settings.read().get(RESTORE_KEY), Some(&serde_json::Value::Bool(true)));
+
+        forget_restore(&settings).unwrap();
+        assert!(!settings.read().contains_key(RESTORE_KEY));
+    }
+
+    #[test]
+    fn only_a_menu_that_runs_this_program_is_its_own() {
+        let mine = command_line(EXE, Verb::Convert, "pdf_to_md");
+        assert!(runs_here(Some(&mine), &mine));
+        assert!(runs_here(Some(&mine.to_uppercase()), &mine));
+        let portable = command_line(r"D:\Portable\OutMark.exe", Verb::Convert, "pdf_to_md");
+        assert!(!runs_here(Some(&portable), &mine));
+        assert!(!runs_here(None, &mine));
+    }
+
+    #[test]
+    fn a_failed_removal_is_not_remembered() {
+        let dir = TempDir::new("failed");
+        let settings = SettingsStore::in_dir(&dir.0);
+        assert!(cleanup(|| Err(std::io::Error::other("denied")), &settings).is_err());
+        assert!(!settings.read().contains_key(RESTORE_KEY));
     }
 }
