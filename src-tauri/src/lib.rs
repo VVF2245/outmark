@@ -142,6 +142,16 @@ fn tools_config(app: &AppHandle) -> ToolsConfig {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    // The uninstaller runs the program once with this flag. Handled before Tauri starts, so it
+    // is never handed over to a copy of OutMark that is open.
+    if std::env::args_os().nth(1).is_some_and(|arg| arg == shell_menu::UNINSTALL_FLAG) {
+        if let Err(e) = shell_menu::uninstall_cleanup(&context.config().identifier) {
+            eprintln!("could not remove the right-click menu: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let builder = tauri::Builder::default();
     // First plugin: a second process hands its arguments over and ends.
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -184,7 +194,7 @@ pub fn run() {
             shell_menu::shell_menu_remove,
             shell_menu::shell_menu_set_asked
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application");
 
     app.run(|app, event| {

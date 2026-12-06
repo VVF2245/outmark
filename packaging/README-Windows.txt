@@ -5,6 +5,10 @@ OutMark converts PDF to Markdown and Markdown to PDF on your computer.
 It needs no internet and no account, and your documents never leave your
 computer.
 
+This is the portable version: it is not installed. If you prefer to install
+it, with shortcuts in the Start menu and on the desktop, download the
+installer "OutMark-...-setup.exe" from the project page.
+
 
 HOW TO OPEN IT
 --------------

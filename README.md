@@ -23,10 +23,11 @@ Get the latest version from the [**Releases page**](https://github.com/VVF2245/o
 
 | System | File |
 | --- | --- |
-| **Windows** (64-bit) | `OutMark-<version>-windows-x64.zip` |
+| **Windows** (64-bit), installer | `OutMark-<version>-windows-x64-setup.exe` |
+| **Windows** (64-bit), portable | `OutMark-<version>-windows-x64.zip` |
 | **macOS** (Apple Silicon and Intel) | `OutMark-<version>-macos-universal.zip` |
 
-Unzip it and follow the guide inside: `LEEME.txt` in Spanish or, in versions after 0.1.0, also `README.txt` in English. There is nothing to install. The builds are not signed with a paid certificate, so your system shows a security warning the first time, and the guide explains how to continue.
+On Windows, the installer is the easiest choice (versions after 0.2.0). It needs no administrator rights, adds OutMark to the Start menu and, if you want, to the desktop, and you uninstall it from the Windows settings like any other app. The portable zip and the macOS zip install nothing: unzip them and follow the guide inside, `LEEME.txt` in Spanish or, in versions after 0.1.0, also `README.txt` in English. The builds are not signed with a paid certificate, so your system shows a security warning the first time, and the guide explains how to continue.
 
 Version 0.1.0 is in Spanish. Later versions are in Spanish and English: they start in your system language, and you can change it in the settings. You can also [build it from source](#development).
 
@@ -68,7 +69,8 @@ OutMark can add an "OutMark" submenu to the right-click menu of your files. The 
 - **Open** shows the tool with the files in its list and your saved options. You click Convert. If OutMark is already open, it uses the same window.
 - **Several files:** select them all and use the entry once. They go together as a single batch. Files of the wrong type are skipped, and you are told. Explorer may hide the submenu when more than 15 files are selected.
 - **Windows 11:** the submenu is in "Show more options".
-- **Remove them before you delete the OutMark folder.** There is no installer, so the entries would stay in the menu, broken. Remove them in Settings. If you move the folder, open OutMark once and it fixes the path of the entries.
+- **Installed version:** uninstalling OutMark removes the entries too. Installing a new version over the old one keeps them.
+- **Portable zip: remove them before you delete the OutMark folder.** Otherwise the entries stay in the menu, broken. Remove them in Settings. If you move the folder, open OutMark once and it fixes the path of the entries.
 
 ### Yours to set up
 
@@ -175,9 +177,11 @@ cargo run -p outmark-engines --example gen_fixtures
 The program is a folder, not a single file, because PDFium ships next to the executable. [`ci.yml`](.github/workflows/ci.yml) has the exact steps:
 
 ```bash
-# Windows: builds target/release/OutMark.exe. Ship it in a folder together with
+# Windows: builds the installer in target/release/bundle/nsis and target/release/OutMark.exe.
+#   The installer takes PDFium and the licenses from the CI config (THIRD-PARTY-LICENSES.html
+#   must exist). The portable zip is the exe in a folder together with
 #   pdfium/win-x64/bin/pdfium.dll, LICENSE, NOTICE, licenses/ and pdfium/win-x64/LICENSE
-npx tauri build --no-bundle
+npx tauri build --bundles nsis --config src-tauri/ci/windows-installer.conf.json
 
 # macOS: the library goes inside the .app, so Tauri signs it with the rest.
 #   Universal build; needs the aarch64-apple-darwin and x86_64-apple-darwin Rust targets

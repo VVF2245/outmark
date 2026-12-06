@@ -1,0 +1,22 @@
+{
+  "bundle": {
+    "active": true,
+    "publisher": "VVF2245",
+    "resources": {
+      "../pdfium/win-x64/bin/pdfium.dll": "pdfium.dll",
+      "../LICENSE": "LICENSE",
+      "../NOTICE": "NOTICE",
+      "../THIRD-PARTY-LICENSES.html": "THIRD-PARTY-LICENSES.html",
+      "../licenses/*": "licenses/",
+      "../pdfium/win-x64/LICENSE": "licenses/PDFium-LICENSE.txt",
+      "../pdfium/win-x64/licenses/": "licenses/pdfium-third-party/"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "Spanish"],
+        "installerHooks": "windows/installer-hooks.nsh"
+      }
+    }
+  }
+}

@@ -11,7 +11,7 @@ import {
   type ShellMenuStatus,
   type ToolDescriptor,
 } from "../../shared/ipc";
-import { shellMenuLabels } from "../../shared/shellMenu";
+import { shellMenuLabels, shouldAsk, shouldRestore } from "../../shared/shellMenu";
 
 export interface ShellMenu {
   /** Null until known, and outside the desktop app (the calls fail). */
@@ -50,7 +50,7 @@ export function useShellMenu(tools: ToolDescriptor[], language: Language): Shell
       .then((now) => {
         if (cancelled) return;
         setStatus(now);
-        if (now.available && !now.asked && !now.installed) setAsking(true);
+        if (shouldAsk(now)) setAsking(true);
       })
       .catch(() => {
         // not Windows or not the desktop app: no menu to offer
@@ -59,6 +59,20 @@ export function useShellMenu(tools: ToolDescriptor[], language: Language): Shell
       cancelled = true;
     };
   }, [toolIds]);
+
+  // A new version installed over the old one: its uninstaller took the menu away, so it is
+  // added again with the texts of the window. Once: a failure leaves "Add" in the settings.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (status === null || !shouldRestore(status) || toolIds === "" || restored.current) return;
+    restored.current = true;
+    written.current = language;
+    shellMenuAdd(shellMenuLabels(toolIds.split(","), t))
+      .then(setStatus)
+      .catch(() => {
+        written.current = null;
+      });
+  }, [status, toolIds, language]);
 
   // The entries follow the language of the window. Only their texts: this never adds them,
   // nor points them at this copy of the app.

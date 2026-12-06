@@ -1,5 +1,6 @@
 {
   "bundle": {
+    "active": true,
     "macOS": {
       "frameworks": ["../pdfium/mac-univ/lib/libpdfium.dylib"],
       "hardenedRuntime": false

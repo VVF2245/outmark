@@ -33,8 +33,10 @@ jobs:
           - os: windows-latest
             pdfium: win-x64
             pdfium_lib: bin
-            # the .exe only: it is shipped in a folder with pdfium.dll (see below)
-            tauri_args: "--no-bundle"
+            # The installer, and the .exe that also ships in a folder with pdfium.dll (see
+            # below). The installer gets PDFium, the licenses and its hooks from a CI-only
+            # config, because THIRD-PARTY-LICENSES.html only exists here.
+            tauri_args: "--bundles nsis --config src-tauri/ci/windows-installer.conf.json"
           - os: macos-latest
             pdfium: mac-univ
             pdfium_lib: lib
@@ -203,6 +205,44 @@ jobs:
           & ./smoke-check/smoke.exe fixtures/pdf/slides.pdf
           if ($LASTEXITCODE -ne 0) { throw "the packaged layout cannot read a PDF" }
 
+      # The installer, silent, as a user would run it: the app and PDFium go to one folder, and
+      # it gets a Start menu shortcut. The uninstaller must remove the right-click menu of this
+      # copy (here one entry written like the app does), remember it for the next version, and
+      # take the shortcut away.
+      - name: Install, run and uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          if (-not $setup) { throw "no installer was built" }
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+
+          $dir = (Get-Item 'HKCU:\Software\VVF2245\OutMark').GetValue('')
+          Write-Host "installed in $dir"
+          foreach ($file in 'OutMark.exe', 'pdfium.dll', 'uninstall.exe', 'THIRD-PARTY-LICENSES.html', 'licenses/PDFium-LICENSE.txt') {
+            if (-not (Test-Path (Join-Path $dir $file))) { throw "$file is missing from the installed app" }
+          }
+          $shortcut = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/OutMark.lnk'
+          if (-not (Test-Path $shortcut)) { throw "no Start menu shortcut" }
+
+          $menu = 'HKCU:\Software\Classes\SystemFileAssociations\.pdf\shell\OutMark'
+          $command = New-Item -Path "$menu\shell\02convert.pdf_to_md\command" -Force
+          Set-Item -Path $command.PSPath -Value ('"{0}" --convert pdf_to_md "%1"' -f (Join-Path $dir 'OutMark.exe'))
+
+          Copy-Item target/debug/examples/smoke.exe $dir
+          Remove-Item Env:PDFIUM_DIR
+          & (Join-Path $dir 'smoke.exe') fixtures/pdf/slides.pdf
+          if ($LASTEXITCODE -ne 0) { throw "the installed app cannot read a PDF" }
+          Remove-Item (Join-Path $dir 'smoke.exe')
+
+          # `_?=` runs the uninstaller in place, so Start-Process waits for it to finish
+          Start-Process (Join-Path $dir 'uninstall.exe') -ArgumentList '/S', "_?=$dir" -Wait
+          if (Test-Path $menu) { throw "the uninstaller left the right-click menu behind" }
+          if (Test-Path (Join-Path $dir 'OutMark.exe')) { throw "the uninstaller left the app behind" }
+          if (Test-Path $shortcut) { throw "the uninstaller left the shortcut behind" }
+          $options = Get-Content (Join-Path $env:APPDATA 'io.github.vvf2245.outmark/options.json') -Raw | ConvertFrom-Json
+          if ($options.shellMenuRestore -ne $true) { throw "the uninstaller did not remember the menu" }
+
       - name: Smoke test the packaged layout (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -219,6 +259,13 @@ jobs:
         with:
           name: OutMark-windows
           path: OutMark-windows
+
+      - name: Upload Windows installer
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OutMark-windows-setup
+          path: target/release/bundle/nsis/*-setup.exe
 
       - name: Upload macOS zip
         if: runner.os == 'macOS'
@@ -252,6 +299,7 @@ jobs:
           mkdir -p upload stage
           mv artifacts/OutMark-windows stage/OutMark
           (cd stage && zip -qr "../upload/OutMark-$version-windows-x64.zip" OutMark)
+          cp artifacts/OutMark-windows-setup/*-setup.exe "upload/OutMark-$version-windows-x64-setup.exe"
           # already zipped on the Mac with ditto, which keeps the signature and symlinks
           cp artifacts/OutMark-macos/OutMark-macos.zip "upload/OutMark-$version-macos-universal.zip"
           (cd upload && sha256sum OutMark-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
