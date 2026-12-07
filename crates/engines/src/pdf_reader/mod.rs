@@ -11,6 +11,7 @@ pub mod notes;
 pub mod pdfium;
 pub mod repeated;
 pub mod slides;
+pub mod style;
 pub mod tables;
 #[doc(hidden)]
 pub mod testing;

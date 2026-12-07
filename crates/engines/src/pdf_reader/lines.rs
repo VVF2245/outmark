@@ -173,6 +173,7 @@ mod tests {
                     size,
                     font: Arc::from("Test"),
                     mono: false,
+                    style: Default::default(),
                 };
                 x += 0.5 * size;
                 g

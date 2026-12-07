@@ -477,6 +477,7 @@ mod tests {
                     size,
                     font: Arc::from("F"),
                     mono: false,
+                    style: Default::default(),
                 });
             }
         }

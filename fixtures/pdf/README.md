@@ -27,5 +27,7 @@ cargo run -p outmark-engines --example gen_fixtures
 - `toc.typ`: a table of contents set bigger than the body, with dot leaders, three numbered
   levels, a title that takes two lines and a page break in the middle (notes mode turns it into a
   nested list).
+- `emphasis.typ`: notes with bold, italic and both in paragraphs and list items, a whole
+  paragraph in bold and a heading (already bold) that must not be marked again.
 
 Real PDFs for manual checks go in `fixtures/private/` (ignored by git).

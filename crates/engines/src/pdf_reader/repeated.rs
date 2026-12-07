@@ -438,6 +438,7 @@ mod tests {
                     size,
                     font: Arc::from("F"),
                     mono,
+                    style: Default::default(),
                 })
             })
             .collect();
