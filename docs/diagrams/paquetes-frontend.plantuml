@@ -1,0 +1,59 @@
+@startuml paquetes-frontend
+' Diagrama de paquetes (frontend React) — generado a partir de: package.json y los imports
+' relativos de src/**/*.ts(x) (sin *.test.ts).
+' Revísalo: puede contener decisiones de modelado discutibles.
+skinparam packageStyle folder
+skinparam shadowing false
+
+package "src" {
+  package "main.tsx" as main {}
+  package "app\n(App, AppHeader, AppFooter)" as app {}
+
+  package "features" as features {
+    package "home" as f_home {}
+    package "convert\n(ToolScreen, OptionsForm...)" as f_convert {}
+    package "jobs\n(JobsScreen, useJobs...)" as f_jobs {}
+    package "output\n(carpeta de salida)" as f_output {}
+    package "settings\n(preferencias)" as f_settings {}
+    package "shellmenu\n(menú del clic derecho)" as f_shellmenu {}
+  }
+
+  package "shared" as shared {
+    package "(raíz: funciones puras)\nbatch, jobs, launch, navigation,\noptions, savedOptions, store..." as s_root {}
+    package "ipc\n(único acceso a Tauri)" as s_ipc {
+      package "bindings\n(generados por ts-rs)" as s_bindings {}
+    }
+    package "i18n (es, en)" as s_i18n {}
+    package "ui (iconos, títulos)" as s_ui {}
+  }
+}
+
+main ..> app
+app ..> features
+app ..> shared
+
+' --- entre features
+f_convert ..> f_output
+f_convert ..> f_settings : Segments
+f_settings ..> f_output
+f_settings ..> f_shellmenu
+
+' --- features -> shared (todas usan alguna de sus partes)
+features ..> s_root
+features ..> s_ipc
+features ..> s_i18n
+features ..> s_ui
+
+' --- dentro de shared
+s_root ..> s_bindings
+s_root ..> s_i18n
+s_ui ..> s_root
+s_ui ..> s_i18n
+
+note right of s_bindings
+  Tipos TypeScript exportados con ts-rs
+  desde crates/core (#[ts(export)]).
+  LaunchAction y ShellMenu* se escriben
+  a mano en ipc/index.ts.
+end note
+@enduml

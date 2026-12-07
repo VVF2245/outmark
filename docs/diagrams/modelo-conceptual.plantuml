@@ -1,0 +1,132 @@
+@startuml modelo-conceptual
+' Modelo conceptual (documento intermedio Document / IR) — generado a partir de:
+' crates/core/src/document.rs
+' Revísalo: puede contener decisiones de modelado discutibles.
+' Herramientas y trabajos: modelo-conceptual-herramientas-trabajos.plantuml
+hide methods
+hide empty members
+hide circle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+class Document
+
+class Metadata {
+  title : String [0..1]
+  author : String [0..1]
+  language : String [0..1]
+}
+
+class Block {
+  page : Integer [0..1]
+}
+
+abstract class BlockKind
+
+class Heading {
+  level : Integer
+}
+class Paragraph
+class List {
+  ordered : Boolean
+  start : Integer [0..1]
+}
+class ListItem {
+  checked : Boolean [0..1]
+}
+class CodeBlock {
+  lang : String [0..1]
+  code : String
+}
+class Table {
+  aligns : TableAlign [0..*]
+}
+class TableCell <<conceptual>>
+class Image {
+  alt : String
+}
+class Quote
+class ThematicBreak
+class PageBreak
+
+class Asset {
+  mime : String
+  data : Binary
+}
+
+abstract class Inline
+class Text {
+  text : String
+}
+class Emphasis
+class Strong
+class Strikethrough
+class Code {
+  code : String
+}
+class Link {
+  url : String
+}
+class LineBreak
+
+enum TableAlign {
+  None
+  Left
+  Center
+  Right
+}
+
+Document "1" *-- "1" Metadata
+Document "1" *-- "0..*" Block : blocks
+Document "1" *-- "0..*" Asset : assets
+
+Block "1" *-- "1" BlockKind : kind
+
+BlockKind <|-- Heading
+BlockKind <|-- Paragraph
+BlockKind <|-- List
+BlockKind <|-- CodeBlock
+BlockKind <|-- Table
+BlockKind <|-- Image
+BlockKind <|-- Quote
+BlockKind <|-- ThematicBreak
+BlockKind <|-- PageBreak
+
+List "1" *-- "0..*" ListItem : items
+ListItem "1" *-- "0..*" Block : blocks
+Quote "1" *-- "0..*" Block : blocks
+Table "1" *-- "0..*" TableCell : header / rows
+Image "0..*" --> "1" Asset : asset (por AssetId)
+
+Heading "1" *-- "0..*" Inline : content
+Paragraph "1" *-- "0..*" Inline
+TableCell "1" *-- "0..*" Inline
+
+Inline <|-- Text
+Inline <|-- Emphasis
+Inline <|-- Strong
+Inline <|-- Strikethrough
+Inline <|-- Code
+Inline <|-- Link
+Inline <|-- LineBreak
+
+Emphasis "1" *-- "0..*" Inline
+Strong "1" *-- "0..*" Inline
+Strikethrough "1" *-- "0..*" Inline
+Link "1" *-- "0..*" Inline : content
+
+note right of Heading
+  1 <= level <= 6
+end note
+
+note bottom of Block
+  page: página de origen (desde 1).
+  Vacía en fuentes sin páginas (Markdown).
+end note
+
+note bottom of TableCell
+  No existe como struct: una celda es
+  Vec<Inline>; header es una fila de celdas
+  y rows, varias filas.
+end note
+@enduml

@@ -1,0 +1,65 @@
+@startuml despliegue
+' Diagrama de despliegue (artefactos publicados y dónde quedan en el equipo del usuario) — generado a partir de:
+' .github/workflows/ci.yml, src-tauri/tauri.conf.json, src-tauri/ci/windows-installer.conf.json,
+' src-tauri/ci/macos-pdfium.conf.json, src-tauri/windows/installer-hooks.nsh, src-tauri/src/lib.rs (tools_config),
+' crates/engines/src/pdf_reader/pdfium.rs (PdfiumLocation::standard), src-tauri/src/shell_menu.rs, src-tauri/src/settings.rs
+' Revísalo: puede contener decisiones de modelado discutibles.
+skinparam shadowing false
+
+node "GitHub Release (borrador, versión v<X.Y.Z>)" as GHR {
+  artifact "OutMark-<v>-windows-x64.zip\n(carpeta portátil)" as ZIPWIN
+  artifact "OutMark-<v>-windows-x64-setup.exe\n(instalador NSIS)" as SETUP
+  artifact "OutMark-<v>-macos-universal.zip" as ZIPMAC
+  artifact "SHA256SUMS.txt" as SUMS
+}
+
+node "PC Windows del usuario" as PCWIN {
+  folder "Carpeta portátil OutMark/" as PORTABLE {
+    artifact "OutMark.exe" as EXE_P
+    artifact "pdfium.dll" as DLL_P
+    artifact "LICENSE, NOTICE,\nTHIRD-PARTY-LICENSES.html,\nlicenses/, LEEME.txt" as DOCS_P
+  }
+  folder "Carpeta de instalación\n(NSIS, installMode currentUser)" as INSTALLED {
+    artifact "OutMark.exe" as EXE_I
+    artifact "pdfium.dll" as DLL_I
+    artifact "uninstall.exe" as UNINST
+    artifact "licencias" as DOCS_I
+  }
+  artifact "Acceso directo\nMenú Inicio\\OutMark.lnk" as LNK
+  folder "%APPDATA%\\io.github.vvf2245.outmark" as APPDATA {
+    artifact "options.json" as OPTIONS
+  }
+  database "HKCU\\Software\\Classes\\\nSystemFileAssociations\\.<ext>\\shell\\OutMark\n+ AppUserModelId\\io.github.vvf2245.outmark" as HKCU
+}
+
+node "Mac del usuario" as MAC {
+  folder "OutMark-macos/" as MACDIR {
+    artifact "OutMark.app\n(firma ad-hoc, universal)" as APP
+    artifact "LICENSE, NOTICE, licenses/, LEEME.txt" as DOCS_M
+  }
+  artifact "Contents/Frameworks/libpdfium.dylib" as DYLIB
+}
+
+ZIPWIN ..> PORTABLE : se descomprime
+SETUP ..> INSTALLED : instala
+SETUP ..> LNK : crea
+ZIPMAC ..> MACDIR : se descomprime
+APP *-- DYLIB
+
+EXE_P --> DLL_P : busca PDFium junto al exe
+EXE_I --> DLL_I : busca PDFium (carpeta de recursos)
+APP --> DYLIB : busca PDFium (../Frameworks)
+EXE_P --> OPTIONS
+EXE_I --> OPTIONS
+EXE_P --> HKCU : shell_menu_add / repair_at_startup
+EXE_I --> HKCU : shell_menu_add / repair_at_startup
+UNINST --> EXE_I : NSIS_HOOK_PREUNINSTALL:\nOutMark.exe --uninstall-cleanup
+EXE_I ..> HKCU : uninstall_cleanup:\nborra las claves si apuntan a este exe
+EXE_I ..> OPTIONS : shellMenuRestore = true
+
+note bottom of HKCU
+  Cada copia (portátil o instalada) escribe
+  su propia ruta en "command"; la desinstalación
+  no toca un menú que apunte a otra copia.
+end note
+@enduml

@@ -1,0 +1,41 @@
+@startuml estados-trabajo
+' Diagrama de estados (JobStatus de un trabajo en la cola) — generado a partir de:
+' crates/core/src/job.rs, src-tauri/src/jobs.rs (start, cancel_ids, retry, clear_finished, worker, run_one)
+' Revísalo: puede contener decisiones de modelado discutibles.
+skinparam shadowing false
+hide empty description
+
+state Queued
+state Running : progress : 0..1
+state "Terminado (is_finished)" as Finished {
+  state Succeeded : outcome
+  state Failed : error
+  state Cancelled
+}
+
+[*] --> Queued : start(request)\n[un Job por entrada, mismo lote]
+[*] --> Queued : retry(id)\n[copia nueva, mismo lote y created_at]
+
+Queued --> Running : el hilo trabajador lo saca de la cola\n/ progress = 0
+Queued --> Cancelled : cancel(id) / cancel_batch(lote)\n[sale de la cola al momento]
+
+Running --> Running : progress.report(fracción)
+Running --> Succeeded : tool.run() -> Ok(outcome)
+Running --> Cancelled : tool.run() -> Err(Cancelled)\n[tras cancel(), en el siguiente cancel.check()]
+Running --> Failed : tool.run() -> Err(error)\no pánico -> Internal
+
+Failed --> [*] : retry(id)\n[se elimina sin aviso]
+Cancelled --> [*] : retry(id)\n[se elimina sin aviso]
+Finished --> [*] : clear_finished()
+
+note right of Finished
+  Un estado terminado ya no cambia:
+  set_status ignora un informe de
+  progreso que llegue tarde.
+end note
+
+note left of Running
+  Un solo trabajo en Running a la vez:
+  una cola y un hilo para toda la app.
+end note
+@enduml

@@ -1,0 +1,63 @@
+@startuml paquetes-pdf-reader
+' Diagrama de paquetes (detalle de crates/engines/src/pdf_reader) — generado a partir de:
+' crates/engines/src/pdf_reader/mod.rs y los `use super::...` de cada módulo (sin tests).
+' Revísalo: puede contener decisiones de modelado discutibles.
+' Ojo: glyphs.rs y style.rs tienen cambios sin confirmar en la rama feat/bold-italic.
+skinparam packageStyle folder
+skinparam shadowing false
+
+package "crates/engines/src/pdf_reader" {
+  package "pdfium\n(carga PDFium, abre documentos)" as pdfium {}
+  package "glyphs\n(glifos posicionados)" as glyphs {}
+  package "style\n(negrita / cursiva)" as style {}
+  package "lines\n(glifos -> líneas)" as lines {}
+  package "clean\n(acentos, puntos guía, márgenes)" as clean {}
+  package "repeated\n(cabeceras y pies repetidos)" as repeated {}
+  package "tables" as tables {}
+  package "toc\n(índice, privado)" as toc {}
+  package "slides\n(modo diapositivas)" as slides {}
+  package "notes\n(modo apuntes)" as notes {}
+  package "images\n(imágenes y renders)" as images {}
+}
+
+glyphs ..> pdfium
+images ..> pdfium
+clean ..> lines
+repeated ..> clean
+repeated ..> lines
+repeated ..> tables
+tables ..> clean
+tables ..> glyphs
+slides ..> clean
+slides ..> lines
+slides ..> repeated
+slides ..> style
+slides ..> tables
+toc ..> lines
+toc ..> slides
+notes ..> clean
+notes ..> lines
+notes ..> repeated
+notes ..> slides
+notes ..> style
+notes ..> toc
+
+' --- ciclos
+glyphs -[#red].> style
+style -[#red].> lines
+lines -[#red].> glyphs
+notes -[#red].> tables
+tables -[#red].> notes
+
+note right of tables
+  Ciclo notes <-> tables:
+  tables usa notes::PARAGRAPH_GAP.
+end note
+
+note right of glyphs
+  Ciclo glyphs -> style -> lines -> glyphs:
+  glyphs usa style::font_style,
+  style usa lines::Line,
+  lines usa glyphs::Glyph.
+end note
+@enduml

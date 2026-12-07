@@ -1,0 +1,146 @@
+@startuml modelo-conceptual-herramientas-trabajos
+' Modelo conceptual (herramientas, peticiones y trabajos) — generado a partir de:
+' crates/core/src/tool.rs, crates/core/src/job.rs, crates/core/src/error.rs, crates/core/src/file_info.rs,
+' crates/tools/src/registry.rs, md_to_pdf.rs, pdf_to_md.rs
+' Revísalo: puede contener decisiones de modelado discutibles.
+hide methods
+hide empty members
+hide circle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+interface Tool
+
+class MdToPdf
+class PdfToMd
+
+class ToolDescriptor {
+  id : String
+  name : String
+  description : String
+  category : ToolCategory
+  inputs : String [1..*]
+  outputs : String [1..*]
+}
+
+enum ToolCategory {
+  Convert
+}
+
+class OptionSpec {
+  key : String
+  label : String
+  help : String [0..1]
+  group : String [0..1]
+  per_file : Boolean
+}
+
+abstract class OptionKind
+class ChoiceKind <<Choice>> {
+  default : String
+}
+class NumberKind <<Number>> {
+  min : Double
+  max : Double
+  default : Double
+  step : Double
+  zero_label : String [0..1]
+}
+class BoolKind <<Bool>> {
+  default : Boolean
+}
+class OptionChoice {
+  value : String
+  label : String
+  help : String [0..1]
+}
+
+class ConversionRequest {
+  inputs : String [0..*]
+  output_dir : String [0..1]
+  options : Map<String, OptionValue>
+}
+
+class Job {
+  input : String
+  batch : String
+  created_at : DateTime
+}
+
+abstract class JobStatus
+class Queued
+class Running {
+  progress : Double
+}
+class Succeeded
+class Failed {
+  error : ConversionError
+}
+class Cancelled
+
+class ConversionOutcome {
+  outputs : String [0..*]
+}
+class ConversionWarning {
+  code : String
+  detail : String
+  page : Integer [0..1]
+}
+
+class FileInfo {
+  size : Integer [0..1]
+  pages : Integer [0..1]
+}
+
+Tool <|.. MdToPdf
+Tool <|.. PdfToMd
+Tool "1" -- "1" ToolDescriptor : describe >
+
+ToolDescriptor "1" *-- "0..*" OptionSpec : options
+OptionSpec "1" *-- "1" OptionKind : kind
+OptionKind <|-- ChoiceKind
+OptionKind <|-- NumberKind
+OptionKind <|-- BoolKind
+ChoiceKind "1" *-- "1..*" OptionChoice : choices
+
+ConversionRequest "0..*" --> "1" Tool : tool_id >
+Job "0..*" --> "1" Tool : tool_id >
+Job "1" *-- "1" JobStatus : status
+JobStatus <|-- Queued
+JobStatus <|-- Running
+JobStatus <|-- Succeeded
+JobStatus <|-- Failed
+JobStatus <|-- Cancelled
+Succeeded "1" *-- "1" ConversionOutcome : outcome
+ConversionOutcome "1" *-- "0..*" ConversionWarning : report.warnings
+
+note right of Job
+  Un trabajo por archivo de entrada.
+  batch: los trabajos de una misma
+  petición comparten lote y created_at.
+end note
+
+note bottom of ConversionWarning
+  Avisos "informativos" (no cuentan como
+  problema): modeChosenNotes, modeChosenSlides,
+  pageRendered, tableHeaderJoined,
+  repeatedTextRemoved (INFO_WARNING_CODES).
+end note
+
+note bottom of FileInfo
+  Datos de un archivo antes de convertir;
+  pages solo para PDF. Sin relación con
+  el resto (lo pide la UI por ruta).
+end note
+
+note left of MdToPdf
+  md_to_pdf: md, markdown -> pdf
+  opciones: paper, marginCm, fontSizePt
+end note
+
+note left of PdfToMd
+  pdf_to_md: pdf -> md
+  opciones: mode, images, firstPage,
+  lastPage, repeatedText
+end note
+@enduml

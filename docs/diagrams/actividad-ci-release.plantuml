@@ -1,0 +1,69 @@
+@startuml actividad-ci-release
+' Diagrama de actividad (pipeline de CI y release) — generado a partir de: .github/workflows/ci.yml,
+' scripts/get-pdfium.ps1 (nombre), scripts/check-version.mjs (nombre), scripts/npm-licenses.mjs (nombre),
+' src-tauri/ci/windows-installer.conf.json, src-tauri/ci/macos-pdfium.conf.json
+' Revísalo: puede contener decisiones de modelado discutibles.
+skinparam shadowing false
+
+start
+:push a main / feat/** / fix/** / spikes/**,
+tag v*, PR desde un fork o ejecución manual;
+
+fork
+  partition "build: windows-latest" {
+    if (¿tag v*?) then (sí)
+      :check-version.mjs <tag>;
+    endif
+    :npm ci y npm test;
+    :get-pdfium.ps1 -Platform win-x64
+    (con caché y checksum);
+    :cargo test --workspace;
+    :npm run build (tsc + vite);
+    :cargo about + npm-licenses.mjs
+    -> THIRD-PARTY-LICENSES.html;
+    :npx tauri build --bundles nsis
+    --config src-tauri/ci/windows-installer.conf.json;
+    :montar carpeta OutMark-windows
+    (OutMark.exe + pdfium.dll + licencias);
+    :smoke test del diseño empaquetado;
+    :instalar en silencio, probar, desinstalar
+    (comprueba menú borrado y shellMenuRestore);
+    :subir artefactos OutMark-windows
+    y OutMark-windows-setup;
+  }
+fork again
+  partition "build: macos-latest" {
+    if (¿tag v*?) then (sí)
+      :check-version.mjs <tag>;
+    endif
+    :npm ci y npm test;
+    :get-pdfium.ps1 -Platform mac-univ;
+    :cargo test --workspace;
+    :git diff de src/shared/ipc/bindings
+    (tipos ts-rs al día);
+    :npm run build;
+    :licencias de terceros;
+    :npx tauri build --bundles app
+    --config src-tauri/ci/macos-pdfium.conf.json
+    (universal en main, tags y manual);
+    :montar OutMark-macos, verificar firma
+    y que no haya hardened runtime;
+    :ditto -> OutMark-macos.zip;
+    :smoke test sobre una copia del .app;
+    :subir artefacto OutMark-macos;
+  }
+end fork
+
+if (¿tag v*?) then (sí)
+  partition "release: ubuntu-latest" {
+    :descargar artefactos;
+    :empaquetar OutMark-<v>-windows-x64.zip,
+    -windows-x64-setup.exe, -macos-universal.zip
+    y SHA256SUMS.txt;
+    :gh release create --draft
+    (--prerelease si es -rc.N);
+  }
+  :una persona revisa y pulsa Publish;
+endif
+stop
+@enduml

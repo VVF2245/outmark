@@ -1,0 +1,53 @@
+@startuml secuencia-clic-derecho-abrir
+' Diagrama de secuencia (clic derecho -> "Abrir en OutMark", reutilizando la ventana) — generado a partir de:
+' src-tauri/src/launch/{mod,args,collect}.rs, src-tauri/src/lib.rs, src/app/App.tsx,
+' src/shared/ipc/index.ts, src/shared/launch.ts
+' Revísalo: puede contener decisiones de modelado discutibles.
+skinparam shadowing false
+autonumber
+
+actor Usuario
+participant "Explorador\nde Windows" as EXP
+participant "Proceso nuevo\nOutMark.exe" as PN
+participant "single-instance\n(plugin)" as SI
+participant "Proceso en marcha\n(launch)" as P1
+participant "Collector" as COL
+participant "flush()" as FL
+participant "Ventana main\n(App.tsx)" as WIN
+
+Usuario -> EXP : OutMark > Abrir en OutMark sobre c.md
+EXP -> PN : "OutMark.exe" --open md_to_pdf "c.md"
+
+alt OutMark ya está abierto
+  PN -> SI : se detecta otra instancia
+  SI -> P1 : forwarded(argv, cwd)
+  note right of PN : el proceso nuevo termina
+  P1 -> COL : push(LaunchArgs {Open, md_to_pdf, [c.md]})
+else OutMark no estaba abierto
+  PN -> COL : launch::start(): push(LaunchArgs), mode = Open
+  PN -> WIN : ensure_main_window() (crea la ventana)
+  note right of PN : desde aquí PN hace el papel de\n"Proceso en marcha"
+end
+
+COL -> COL : espera QUIET = 500 ms
+COL -> FL : flush(requests)
+FL -> FL : group() -> LaunchAction::Open {toolId, files}
+FL -> FL : queue(acciones)
+FL ->> WIN : emit("launch-actions")
+FL -> WIN : show_main_window():\nunminimize(), show(), set_focus()
+
+WIN -> P1 : invoke("take_launch_actions")
+P1 --> WIN : [Open {toolId: "md_to_pdf", files}]
+WIN -> WIN : planLaunch(): añade los archivos a la\nherramienta y navega a su pantalla
+
+opt proceso nuevo sin argumentos (lanzamiento normal)
+  SI -> P1 : forwarded(argv sin --open / --convert)
+  P1 -> WIN : show_main_window() (trae la ventana al frente)
+end
+
+note over WIN
+  La ventana se suscribe primero a "launch-actions"
+  y después llama a take_launch_actions: así no
+  pierde acciones emitidas antes de escuchar.
+end note
+@enduml

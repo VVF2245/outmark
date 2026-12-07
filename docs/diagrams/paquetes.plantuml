@@ -1,0 +1,100 @@
+@startuml paquetes
+' Diagrama de paquetes (Rust) — generado a partir de: Cargo.toml, crates/*/Cargo.toml,
+' crates/*/src/lib.rs, crates/engines/src/pdf_reader/mod.rs, src-tauri/Cargo.toml, src-tauri/src/**
+' Revísalo: puede contener decisiones de modelado discutibles.
+' El detalle de pdf_reader está en paquetes-pdf-reader.plantuml; el frontend, en paquetes-frontend.plantuml.
+skinparam packageStyle folder
+skinparam shadowing false
+
+package "crates/core (outmark-core)" as CORE {
+  package "document" as core_document {}
+  package "tool" as core_tool {}
+  package "job" as core_job {}
+  package "error" as core_error {}
+  package "file_info" as core_file_info {}
+}
+
+package "crates/engines (outmark-engines)" as ENG {
+  package "markdown" as eng_markdown {}
+  package "markdown_writer" as eng_markdown_writer {}
+  package "pdf" as eng_pdf {
+    package "markup" as eng_pdf_markup {}
+    package "world" as eng_pdf_world {}
+  }
+  package "pdf_reader" as eng_pdf_reader {}
+}
+
+package "crates/tools (outmark-tools)" as TOOLS {
+  package "registry" as tools_registry {}
+  package "md_to_pdf" as tools_md_to_pdf {}
+  package "pdf_to_md" as tools_pdf_to_md {}
+  package "paths" as tools_paths {}
+  package "config" as tools_config {}
+  package "file_info" as tools_file_info {}
+  package "saved_options" as tools_saved_options {}
+}
+
+package "src-tauri (outmark)" as SHELL {
+  package "lib (comandos + raíz de composición)" as sh_lib {}
+  package "jobs" as sh_jobs {}
+  package "launch" as sh_launch {
+    package "args" as sh_args {}
+    package "collect" as sh_collect {}
+    package "plan" as sh_plan {}
+    package "report" as sh_report {}
+  }
+  package "settings" as sh_settings {}
+  package "shell_menu" as sh_shell_menu {}
+  package "reveal" as sh_reveal {}
+}
+
+' --- dentro de core
+core_tool ..> core_error
+core_job ..> core_tool
+core_job ..> core_error
+
+' --- engines -> core (todos sus módulos usan tipos de core)
+ENG ..> CORE
+
+' --- dentro de tools, y tools -> engines (por módulo)
+tools_registry ..> tools_md_to_pdf
+tools_registry ..> tools_pdf_to_md
+tools_registry ..> tools_config
+tools_md_to_pdf ..> tools_paths
+tools_pdf_to_md ..> tools_paths
+tools_pdf_to_md ..> tools_config
+tools_file_info ..> tools_config
+tools_md_to_pdf ..> eng_markdown
+tools_md_to_pdf ..> eng_pdf
+tools_pdf_to_md ..> eng_pdf_reader
+tools_pdf_to_md ..> eng_markdown_writer
+tools_config ..> eng_pdf_reader
+tools_file_info ..> eng_pdf_reader
+TOOLS ..> CORE
+
+' --- dentro de src-tauri, y src-tauri -> tools / core (nunca -> engines)
+sh_lib ..> sh_jobs
+sh_lib ..> sh_launch
+sh_lib ..> sh_settings
+sh_lib ..> sh_shell_menu
+sh_lib ..> sh_reveal
+sh_launch ..> sh_jobs
+sh_launch ..> sh_settings
+sh_shell_menu ..> sh_jobs
+sh_shell_menu ..> sh_settings
+sh_collect ..> sh_args
+sh_lib ..> tools_registry
+sh_lib ..> tools_config
+sh_lib ..> tools_file_info
+sh_jobs ..> tools_registry
+sh_settings ..> tools_saved_options
+sh_shell_menu ..> tools_registry
+sh_shell_menu ..> tools_config
+SHELL ..> CORE
+
+note bottom of CORE
+  Regla del workspace (Cargo.toml):
+  core <- engines <- tools <- src-tauri.
+  core no depende de ningún otro crate propio.
+end note
+@enduml
