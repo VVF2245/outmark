@@ -316,6 +316,7 @@ mod tests {
                 size: 10.0,
                 font: Arc::from("F"),
                 mono,
+                style: Default::default(),
             })
             .collect();
         Line::from_glyphs(page, glyphs).unwrap()
@@ -514,6 +515,7 @@ mod tests {
                 size,
                 font: Arc::from("F"),
                 mono: false,
+                style: Default::default(),
             })
             .collect();
         Line::from_glyphs(page, glyphs).unwrap()

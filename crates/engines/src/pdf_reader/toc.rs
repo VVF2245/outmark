@@ -186,6 +186,8 @@ fn span(lines: &[TocLine], run: &Run) -> TocSpan {
                 left,
                 text_left: left,
                 lines: lines[start..end].iter().map(|l| l.text.to_string()).collect(),
+                // index entries are left without bold or italic, for now
+                source: Vec::new(),
             }
         })
         .collect();

@@ -46,7 +46,7 @@ fn assert_size(actual: f32, expected: f32) {
 #[test]
 fn committed_pdfs_match_their_typst_sources() {
     let Some(location) = test_support::pdfium() else { return };
-    for name in ["slides", "notes", "twocol", "table", "clauses", "images", "diagram", "repeated", "multiline-header", "toc"] {
+    for name in ["slides", "notes", "twocol", "table", "clauses", "images", "diagram", "repeated", "multiline-header", "toc", "emphasis"] {
         let source = std::fs::read_to_string(fixtures_dir().join(format!("{name}.typ"))).unwrap();
         let fresh = compile_typst(&source, super::images::fixture_assets()).expect("fixture source compiles");
         let committed = lines_of(&location, PdfSource::Path(&fixtures_dir().join(format!("{name}.pdf"))));
@@ -845,4 +845,36 @@ fn a_table_of_contents_is_read_as_a_nested_list() {
     assert!(text.contains("en el jardín comunitario 6"), "{text}");
     assert!(text.contains("# 1 Objeto del documento\n"), "{text}");
     assert_golden("toc.expected.md", &text);
+}
+
+#[test]
+fn bold_and_italic_are_kept_in_paragraphs_and_list_items() {
+    use crate::markdown_writer::to_markdown;
+    use crate::pdf_reader::notes::{NoteOptions, notes_to_document};
+
+    let Some(pages) = read("emphasis.pdf") else { return };
+    let (document, warnings) = notes_to_document(&pages, NoteOptions::default());
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let text = to_markdown(&document, "emphasis_images").text;
+    // the heading is already bold: it is not marked again
+    assert!(text.starts_with("# Normas del taller\n"), "{text}");
+    assert!(text.contains("leer **todas las normas** con calma"), "{text}");
+    assert!(text.contains("se usan *siempre* con gafas"), "{text}");
+    assert!(text.contains("***solo para adultos***"), "{text}");
+    assert!(text.contains("- **Nota:** el taller cierra"), "{text}");
+    assert!(text.contains("la caja *de madera*, no"), "{text}");
+    assert!(text.contains("**Este párrafo entero va en negrita.**"), "{text}");
+    assert_golden("emphasis.expected.md", &text);
+}
+
+#[test]
+fn bold_and_italic_are_kept_in_slide_bullets() {
+    use crate::markdown_writer::to_markdown;
+    use crate::pdf_reader::slides::{SlideOptions, slides_to_document};
+
+    let Some(pages) = read("emphasis.pdf") else { return };
+    let (document, _) = slides_to_document(&pages, SlideOptions::default());
+    let text = to_markdown(&document, "emphasis_images").text;
+    assert!(text.contains("- **Nota:** el taller cierra"), "{text}");
+    assert!(text.contains("leer **todas las normas** con calma"), "{text}");
 }

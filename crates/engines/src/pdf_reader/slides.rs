@@ -9,6 +9,7 @@ use outmark_core::{Block, BlockKind, ConversionWarning, Document, Inline, ListIt
 use super::clean::{MarginBands, body_size, fix_loose_accents, join_lines};
 use super::lines::{Line, PageLines};
 use super::repeated::{RepeatedText, lines_to_remove};
+use super::style::{Source, Style, plain_style, push_line, styled_inlines};
 
 /// Options of the slides conversion.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -60,6 +61,7 @@ const HANGING_INDENT_TOLERANCE: f32 = 0.5;
 /// Converts the slides of a document into a [`Document`]: one level-2 heading per slide.
 pub fn slides_to_document(pages: &[PageLines], options: SlideOptions) -> (Document, Vec<ConversionWarning>) {
     let body = body_size(pages);
+    let plain = plain_style(pages);
     let (flags, repeated_warning) =
         lines_to_remove(pages, options.repeated, MarginBands::BottomOnly, |_| DEFAULT_PITCH * body, |lines| {
             title_lines(lines, body)
@@ -88,7 +90,7 @@ pub fn slides_to_document(pages: &[PageLines], options: SlideOptions) -> (Docume
             });
         }
         let first_block = blocks.len();
-        blocks.extend(slide_blocks(&lines, body));
+        blocks.extend(slide_blocks(&lines, body, plain));
         for block in &mut blocks[first_block..] {
             block.page = Some(page.number);
         }
@@ -139,8 +141,9 @@ fn title_lines(lines: &[&Line], body: f32) -> Vec<usize> {
     picked
 }
 
-/// One slide: its title as a heading, then its bullets and paragraphs.
-fn slide_blocks(lines: &[&Line], body: f32) -> Vec<Block> {
+/// One slide: its title as a heading, then its bullets and paragraphs. The title is left
+/// without bold or italic: it already stands out as a heading.
+fn slide_blocks(lines: &[&Line], body: f32, plain: Style) -> Vec<Block> {
     let title = title_lines(lines, body);
     let title_texts: Vec<String> = title.iter().map(|&i| fix_loose_accents(lines[i])).collect();
     let mut blocks = vec![Block::new(BlockKind::Heading {
@@ -149,7 +152,7 @@ fn slide_blocks(lines: &[&Line], body: f32) -> Vec<Block> {
     })];
 
     let rest: Vec<&Line> = lines.iter().enumerate().filter(|(i, _)| !title.contains(i)).map(|(_, l)| *l).collect();
-    blocks.extend(body_blocks(&rest));
+    blocks.extend(body_blocks(&rest, plain));
     blocks
 }
 
@@ -189,6 +192,8 @@ struct Entry {
     text_left: f32,
     baseline: f32,
     size: f32,
+    /// The styled characters of the line.
+    source: Source,
 }
 
 /// A bullet being collected: its text lines and where its marker sits.
@@ -198,6 +203,8 @@ pub(super) struct Bullet {
     /// Where the text of the first line starts: wrapped lines are aligned with it.
     pub(super) text_left: f32,
     pub(super) lines: Vec<String>,
+    /// The styled characters of its lines (empty: no style is read).
+    pub(super) source: Source,
 }
 
 /// Turns the body lines of one slide into paragraphs and lists, in reading order.
@@ -206,6 +213,7 @@ struct BodyBuilder {
     blocks: Vec<Block>,
     bullets: Vec<Bullet>,
     paragraph: Vec<String>,
+    paragraph_source: Source,
 }
 
 impl BodyBuilder {
@@ -218,8 +226,9 @@ impl BodyBuilder {
     fn flush_paragraph(&mut self) {
         if !self.paragraph.is_empty() {
             let text = join_lines(&self.paragraph);
-            self.blocks.push(Block::new(BlockKind::Paragraph(vec![Inline::Text(text)])));
+            self.blocks.push(Block::new(BlockKind::Paragraph(styled_inlines(&text, &self.paragraph_source))));
             self.paragraph.clear();
+            self.paragraph_source.clear();
         }
     }
 
@@ -302,13 +311,15 @@ pub(super) fn text_start(line: &Line, text: &str, rest: &str) -> f32 {
         .map_or(line.left, |g| g.left)
 }
 
-fn body_blocks(lines: &[&Line]) -> Vec<Block> {
+fn body_blocks(lines: &[&Line], plain: Style) -> Vec<Block> {
     let entries: Vec<Entry> = reading_order(lines)
         .into_iter()
         .map(|line| {
             let text = fix_loose_accents(line);
             let (bullet, rest) = split_marker(&text);
             let text_left = if bullet.is_some() { text_start(line, &text, rest) } else { line.left };
+            let mut source = Source::new();
+            push_line(&mut source, line, plain);
             Entry {
                 bullet,
                 text: rest.to_string(),
@@ -316,6 +327,7 @@ fn body_blocks(lines: &[&Line]) -> Vec<Block> {
                 text_left,
                 baseline: line.baseline,
                 size: line.size,
+                source,
             }
         })
         .collect();
@@ -342,6 +354,7 @@ fn body_blocks(lines: &[&Line]) -> Vec<Block> {
                     left: entry.left,
                     text_left: entry.text_left,
                     lines: vec![entry.text.clone()],
+                    source: entry.source.clone(),
                 });
             }
             None => {
@@ -352,7 +365,9 @@ fn body_blocks(lines: &[&Line]) -> Vec<Block> {
                         && (entry.left - b.text_left).abs() <= HANGING_INDENT_TOLERANCE * entry.size
                 });
                 if close && wraps_bullet {
-                    builder.bullets.last_mut().expect("a bullet is open").lines.push(entry.text.clone());
+                    let bullet = builder.bullets.last_mut().expect("a bullet is open");
+                    bullet.lines.push(entry.text.clone());
+                    bullet.source.extend_from_slice(&entry.source);
                 } else {
                     let continues = close
                         && !builder.paragraph.is_empty()
@@ -362,6 +377,7 @@ fn body_blocks(lines: &[&Line]) -> Vec<Block> {
                         builder.flush_paragraph();
                     }
                     builder.paragraph.push(entry.text.clone());
+                    builder.paragraph_source.extend_from_slice(&entry.source);
                 }
             }
         }
@@ -428,8 +444,9 @@ fn build_list(bullets: &[Bullet], levels: &[usize], next: &mut usize, level: usi
             break; // numbers after bullets (or the reverse): a different list starts here
         }
         let text = join_lines(&bullets[*next].lines);
+        let content = styled_inlines(&text, &bullets[*next].source);
         *next += 1;
-        let mut blocks = vec![Block::new(BlockKind::Paragraph(vec![Inline::Text(text)]))];
+        let mut blocks = vec![Block::new(BlockKind::Paragraph(content))];
         if *next < bullets.len() && levels[*next] > level {
             blocks.push(build_list(bullets, levels, next, level + 1));
         }
@@ -457,6 +474,7 @@ mod tests {
                 size,
                 font: Arc::from("F"),
                 mono: false,
+                style: Default::default(),
             })
             .collect();
         Line::from_glyphs(1, glyphs).unwrap()
@@ -477,6 +495,7 @@ mod tests {
                     size,
                     font: Arc::from("F"),
                     mono: false,
+                    style: Default::default(),
                 });
             }
         }

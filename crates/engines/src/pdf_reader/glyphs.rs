@@ -4,9 +4,10 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use outmark_core::ConversionError;
-use pdfium_render::prelude::PdfPageIndex;
+use pdfium_render::prelude::{PdfFontWeight, PdfPageIndex};
 
 use super::pdfium::{PdfSource, PdfiumLocation, with_document};
+use super::style::{Style, font_style};
 
 /// A character with the data the later stages need. Coordinates are PDF points,
 /// origin at the bottom-left of the page.
@@ -22,6 +23,8 @@ pub struct Glyph {
     /// Shared between all glyphs of the same font (a page can have thousands).
     pub font: Arc<str>,
     pub mono: bool,
+    /// Bold and italic, from the font (see [`font_style`]).
+    pub style: Style,
 }
 
 /// All usable glyphs of one page, in content-stream order.
@@ -123,6 +126,9 @@ pub fn extract_pages_with(
                 .text()
                 .map_err(|e| ConversionError::Internal { message: format!("page {number}: {e:?}") })?;
 
+            // The style is read once per font and page. Not for the whole document: generated
+            // names (`T3Font_0`, `F1`) can stand for different fonts on different pages.
+            let mut styles: HashMap<String, Style> = HashMap::new();
             let mut raw: Vec<(Glyph, f32)> = Vec::new();
             for c in text.chars().iter() {
                 // Synthetic characters (line ends PDFium adds) are not part of the document.
@@ -143,6 +149,15 @@ pub fn extract_pages_with(
                 }
                 let Ok(bounds) = c.loose_bounds() else { continue };
                 let name = c.font_name();
+                let style = match styles.get(&name) {
+                    Some(style) => *style,
+                    None => {
+                        let weight = c.font_weight().map(weight_value);
+                        let style = font_style(&name, weight, c.font_is_italic(), c.font_is_bold_reenforced());
+                        styles.insert(name.clone(), style);
+                        style
+                    }
+                };
                 let font = match fonts.get(&name) {
                     Some(shared) => shared.clone(),
                     None => {
@@ -162,6 +177,7 @@ pub fn extract_pages_with(
                         size,
                         font,
                         mono: c.font_is_fixed_pitch(),
+                        style,
                     },
                     angle,
                 ));
@@ -183,6 +199,22 @@ pub fn extract_pages_with(
     })
 }
 
+/// The numeric weight (400 regular, 700 bold) of a PDFium weight.
+fn weight_value(weight: PdfFontWeight) -> u32 {
+    match weight {
+        PdfFontWeight::Weight100 => 100,
+        PdfFontWeight::Weight200 => 200,
+        PdfFontWeight::Weight300 => 300,
+        PdfFontWeight::Weight400Normal => 400,
+        PdfFontWeight::Weight500 => 500,
+        PdfFontWeight::Weight600 => 600,
+        PdfFontWeight::Weight700Bold => 700,
+        PdfFontWeight::Weight800 => 800,
+        PdfFontWeight::Weight900 => 900,
+        PdfFontWeight::Custom(value) => value,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,6 +234,7 @@ mod tests {
             size: 10.0,
             font: Arc::from("F"),
             mono: false,
+            style: Style::default(),
         }
     }
 

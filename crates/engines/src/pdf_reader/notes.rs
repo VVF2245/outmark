@@ -9,7 +9,8 @@
 //! Lines are read in content-stream order: PDFs written by LaTeX list each column in turn.
 //! That is not verified for files written by Word or InDesign.
 //!
-//! Not done yet: bold and italic (the glyphs carry no style flag), tables and images.
+//! Bold and italic are kept in paragraphs and list items (see `style`); headings, index
+//! entries and table cells are left plain.
 
 use std::sync::Arc;
 
@@ -19,6 +20,7 @@ use super::clean::{MarginBands, body_size, join_lines, strip_dot_leaders};
 use super::lines::{Line, PageLines};
 use super::repeated::{RepeatedText, lines_to_remove};
 use super::slides::{Bullet, list_blocks, list_blocks_at, split_marker, text_start};
+use super::style::{Source, Style, plain_style, push_line, styled_inlines};
 use super::tables::{self, TableSpan};
 use super::toc::{self, TocLine, TocSpan};
 
@@ -74,6 +76,7 @@ const DEFAULT_PITCH: f32 = 1.2;
 /// [`RepeatedText::FirstOnly`]).
 pub fn notes_to_document(pages: &[PageLines], options: NoteOptions) -> (Document, Vec<ConversionWarning>) {
     let body = body_size(pages);
+    let plain = plain_style(pages);
     let (flags, repeated_warning) = lines_to_remove(
         pages,
         options.repeated,
@@ -96,7 +99,15 @@ pub fn notes_to_document(pages: &[PageLines], options: NoteOptions) -> (Document
                 (text.trim().to_string(), leader)
             };
             if !text.trim().is_empty() {
-                items.push(Item { line, text, leader, right: line.right, small_tail: false, parts: 1 });
+                items.push(Item {
+                    line,
+                    more: Vec::new(),
+                    text,
+                    leader,
+                    right: line.right,
+                    small_tail: false,
+                    parts: 1,
+                });
             }
         }
     }
@@ -123,7 +134,7 @@ pub fn notes_to_document(pages: &[PageLines], options: NoteOptions) -> (Document
 
     let sizes = heading_sizes(&rest, body);
     // the pitch of the running text: table rows are spaced differently
-    let mut builder = Builder::new(line_pitch(&rest, body));
+    let mut builder = Builder::new(line_pitch(&rest, body), plain);
     let mut next = 0;
     for (k, item) in rest.iter().enumerate() {
         while next < placed.len() && placed[next].0 == k {
@@ -156,6 +167,8 @@ fn warning(code: &str, page: u32) -> ConversionWarning {
 #[derive(Clone)]
 struct Item<'a> {
     line: &'a Line,
+    /// The lines merged into this one (a superscript and the text after it).
+    more: Vec<&'a Line>,
     text: String,
     /// The line had dot leaders.
     leader: bool,
@@ -275,6 +288,8 @@ fn merge_inline_runs<'a>(items: Vec<Item<'a>>, body: f32) -> Vec<Item<'a>> {
             prev.right = item.right;
             prev.leader |= item.leader;
             prev.parts += item.parts;
+            prev.more.push(item.line);
+            prev.more.extend(item.more);
             prev.small_tail = item.line.size < body * SCRIPT_SIZE_FACTOR;
         } else {
             out.push(item);
@@ -384,6 +399,7 @@ struct Previous {
 struct Paragraph {
     page: u32,
     lines: Vec<String>,
+    source: Source,
     /// Leftmost edge so far: a first line is indented, so a later line can lower it.
     min_left: f32,
 }
@@ -411,6 +427,8 @@ struct Code {
 
 struct Builder {
     pitch: f32,
+    /// The body style: only what differs from it is bold or italic.
+    plain: Style,
     blocks: Vec<Block>,
     previous: Option<Previous>,
     paragraph: Option<Paragraph>,
@@ -421,9 +439,10 @@ struct Builder {
 }
 
 impl Builder {
-    fn new(pitch: f32) -> Self {
+    fn new(pitch: f32, plain: Style) -> Self {
         Self {
             pitch,
+            plain,
             blocks: Vec::new(),
             previous: None,
             paragraph: None,
@@ -443,7 +462,7 @@ impl Builder {
     fn flush_paragraph(&mut self) {
         if let Some(p) = self.paragraph.take() {
             let text = join_lines(&p.lines);
-            self.emit(BlockKind::Paragraph(vec![Inline::Text(text)]), p.page);
+            self.emit(BlockKind::Paragraph(styled_inlines(&text, &p.source)), p.page);
         }
     }
 
@@ -558,6 +577,15 @@ impl Builder {
         self.previous = Some(Previous { page: line.page, baseline: line.baseline });
     }
 
+    /// The styled characters of an item: its line and those merged into it.
+    fn source_of(&self, item: &Item) -> Source {
+        let mut source = Source::new();
+        for line in std::iter::once(item.line).chain(item.more.iter().copied()) {
+            push_line(&mut source, line, self.plain);
+        }
+        source
+    }
+
     fn body_line(&mut self, item: &Item) {
         let line = item.line;
         let (marker, rest) = split_marker(&item.text);
@@ -576,7 +604,8 @@ impl Builder {
                 self.bullets_page = line.page;
             }
             let text_left = text_start(line, &item.text, rest);
-            self.bullets.push(Bullet { marker, left: line.left, text_left, lines: vec![rest.to_string()] });
+            let source = self.source_of(item);
+            self.bullets.push(Bullet { marker, left: line.left, text_left, lines: vec![rest.to_string()], source });
             return;
         }
 
@@ -589,7 +618,10 @@ impl Builder {
                 && line.left >= last.left - FIRST_LINE_INDENT_MAX * line.size;
             let wraps = close && (hanging || first_line_indent);
             if wraps {
-                self.bullets.last_mut().expect("a bullet is open").lines.push(item.text.clone());
+                let source = self.source_of(item);
+                let bullet = self.bullets.last_mut().expect("a bullet is open");
+                bullet.lines.push(item.text.clone());
+                bullet.source.extend(source);
                 return;
             }
             self.flush_bullets();
@@ -608,10 +640,17 @@ impl Builder {
                 self.flush_paragraph();
             }
         }
-        let par = self.paragraph.get_or_insert(Paragraph { page: line.page, lines: Vec::new(), min_left: line.left });
+        let source = self.source_of(item);
+        let par = self.paragraph.get_or_insert(Paragraph {
+            page: line.page,
+            lines: Vec::new(),
+            source: Source::new(),
+            min_left: line.left,
+        });
         // the left edge of the paragraph is that of its current column
         par.min_left = if new_column { line.left } else { par.min_left.min(line.left) };
         par.lines.push(item.text.clone());
+        par.source.extend(source);
     }
 }
 
@@ -676,13 +715,22 @@ mod tests {
                 size,
                 font: Arc::from("F"),
                 mono: false,
+                style: Default::default(),
             })
             .collect();
         Line::from_glyphs(1, glyphs).unwrap()
     }
 
     fn item(line: &Line) -> Item<'_> {
-        Item { line, text: line.text.clone(), leader: false, right: line.right, small_tail: false, parts: 1 }
+        Item {
+            line,
+            more: Vec::new(),
+            text: line.text.clone(),
+            leader: false,
+            right: line.right,
+            small_tail: false,
+            parts: 1,
+        }
     }
 
     #[test]
@@ -757,6 +805,7 @@ mod tests {
                     size,
                     font: Arc::from("F"),
                     mono: false,
+                    style: Default::default(),
                 });
             }
         }
