@@ -20,10 +20,9 @@ use std::ops::Range;
 
 use outmark_core::TableAlign;
 
-use super::clean::{fix_loose_accents, strip_dot_leaders};
+use super::clean::{PARAGRAPH_GAP, fix_loose_accents, strip_dot_leaders};
 use super::glyphs::Glyph;
 use super::lines::Line;
-use super::notes::PARAGRAPH_GAP;
 
 /// A gap wider than this many font sizes separates two cells (a word space is about 0.15).
 const CELL_GAP: f32 = 1.0;

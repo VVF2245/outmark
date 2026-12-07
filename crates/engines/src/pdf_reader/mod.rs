@@ -15,6 +15,7 @@ pub mod style;
 pub mod tables;
 #[doc(hidden)]
 pub mod testing;
+mod emphasis;
 mod toc;
 
 pub use glyphs::{Glyph, PageGlyphs, extract_pages, extract_pages_with};
@@ -23,5 +24,7 @@ pub use pdfium::{PdfSource, PdfiumLocation, page_count, with_document};
 
 #[cfg(test)]
 mod fixture_tests;
+#[cfg(test)]
+mod module_graph_tests;
 #[cfg(test)]
 pub(crate) mod test_support;

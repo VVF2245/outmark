@@ -1,16 +1,18 @@
 @startuml paquetes-pdf-reader
 ' Diagrama de paquetes (detalle de crates/engines/src/pdf_reader) — generado a partir de:
-' crates/engines/src/pdf_reader/mod.rs y los `use super::...` de cada módulo (sin tests).
+' crates/engines/src/pdf_reader/mod.rs y los `use super::...` de cada módulo (sin tests ni el
+' módulo oculto `testing`).
 ' Revísalo: puede contener decisiones de modelado discutibles.
-' Ojo: glyphs.rs y style.rs tienen cambios sin confirmar en la rama feat/bold-italic.
+' Las dependencias van en un solo sentido: no hay ciclos entre módulos.
 skinparam packageStyle folder
 skinparam shadowing false
 
 package "crates/engines/src/pdf_reader" {
   package "pdfium\n(carga PDFium, abre documentos)" as pdfium {}
   package "glyphs\n(glifos posicionados)" as glyphs {}
-  package "style\n(negrita / cursiva)" as style {}
+  package "style\n(negrita / cursiva: fuentes y marcas)" as style {}
   package "lines\n(glifos -> líneas)" as lines {}
+  package "emphasis\n(caracteres con estilo de cada bloque, privado)" as emphasis {}
   package "clean\n(acentos, puntos guía, márgenes)" as clean {}
   package "repeated\n(cabeceras y pies repetidos)" as repeated {}
   package "tables" as tables {}
@@ -21,14 +23,20 @@ package "crates/engines/src/pdf_reader" {
 }
 
 glyphs ..> pdfium
+glyphs ..> style
 images ..> pdfium
+lines ..> glyphs
+emphasis ..> lines
+emphasis ..> style
 clean ..> lines
 repeated ..> clean
 repeated ..> lines
 repeated ..> tables
 tables ..> clean
 tables ..> glyphs
+tables ..> lines
 slides ..> clean
+slides ..> emphasis
 slides ..> lines
 slides ..> repeated
 slides ..> style
@@ -36,28 +44,16 @@ slides ..> tables
 toc ..> lines
 toc ..> slides
 notes ..> clean
+notes ..> emphasis
 notes ..> lines
 notes ..> repeated
 notes ..> slides
 notes ..> style
+notes ..> tables
 notes ..> toc
 
-' --- ciclos
-glyphs -[#red].> style
-style -[#red].> lines
-lines -[#red].> glyphs
-notes -[#red].> tables
-tables -[#red].> notes
-
-note right of tables
-  Ciclo notes <-> tables:
-  tables usa notes::PARAGRAPH_GAP.
-end note
-
-note right of glyphs
-  Ciclo glyphs -> style -> lines -> glyphs:
-  glyphs usa style::font_style,
-  style usa lines::Line,
-  lines usa glyphs::Glyph.
+note right of clean
+  PARAGRAPH_GAP vive aquí:
+  lo usan notes y tables.
 end note
 @enduml
