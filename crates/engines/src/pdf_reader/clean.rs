@@ -59,6 +59,10 @@ fn recompose_accents(text: &str) -> String {
     out.nfc().collect()
 }
 
+/// A line further than this many line pitches below the previous one starts a paragraph.
+/// (Notes mode breaks paragraphs with it; tables use it to tell a header from the text above.)
+pub(super) const PARAGRAPH_GAP: f32 = 1.35;
+
 /// Hyphens that can end a line inside a word.
 const HYPHEN: char = '-';
 const HYPHEN_UNICODE: char = '\u{2010}';

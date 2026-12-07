@@ -7,9 +7,10 @@
 use outmark_core::{Block, BlockKind, ConversionWarning, Document, Inline, ListItem};
 
 use super::clean::{MarginBands, body_size, fix_loose_accents, join_lines};
+use super::emphasis::{plain_style, push_line};
 use super::lines::{Line, PageLines};
 use super::repeated::{RepeatedText, lines_to_remove};
-use super::style::{Source, Style, plain_style, push_line, styled_inlines};
+use super::style::{Source, Style, styled_inlines};
 
 /// Options of the slides conversion.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

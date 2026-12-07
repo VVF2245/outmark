@@ -2,15 +2,16 @@
 //!
 //! The later stages work on plain strings (accents recomposed, hyphens removed, markers
 //! split off), so the style is not carried through them. Instead each paragraph or list item
-//! keeps the styled characters of its lines (its *source*), and when the block is emitted the
-//! final text is matched against them character by character (see [`styled_inlines`]).
+//! keeps the styled characters of its lines (its *source*, collected in `emphasis`), and
+//! when the block is emitted the final text is matched against them character by character
+//! (see [`styled_inlines`]).
+//!
+//! This module depends on no other module of the reader: `glyphs` uses it.
 
 use std::ops::Range;
 
 use outmark_core::Inline;
 use unicode_normalization::UnicodeNormalization;
-
-use super::lines::{Line, PageLines};
 
 /// Bold and italic flags of a glyph.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -19,7 +20,8 @@ pub struct Style {
     pub italic: bool,
 }
 
-/// The characters of a block's lines with their style, whitespace left out.
+/// The characters of a block's lines with their style, whitespace left out: what
+/// [`styled_inlines`] matches the final text against.
 pub(super) type Source = Vec<(char, Style)>;
 
 /// A font this heavy or more is bold (600 is semibold). Without a `FontWeight` in the PDF,
@@ -62,29 +64,6 @@ pub fn font_style(name: &str, weight: Option<u32>, italic_flag: bool, bold_flag:
     Style {
         bold: bold_name || bold_flag || weight.is_some_and(|w| w >= BOLD_WEIGHT),
         italic: !math && (italic_name || italic_flag),
-    }
-}
-
-/// The style the body text is set in. A document set entirely in bold (or italic) does not
-/// mark it: only what differs from the body is emphasis.
-pub(super) fn plain_style(pages: &[PageLines]) -> Style {
-    let (mut total, mut bold, mut italic) = (0usize, 0usize, 0usize);
-    for g in pages.iter().flat_map(|p| &p.lines).flat_map(|l| &l.glyphs) {
-        if g.ch.is_whitespace() || g.mono {
-            continue;
-        }
-        total += 1;
-        bold += usize::from(g.style.bold);
-        italic += usize::from(g.style.italic);
-    }
-    Style { bold: bold * 2 > total, italic: italic * 2 > total }
-}
-
-/// Adds the styled characters of `line` to `source`, relative to the body style `plain`.
-pub(super) fn push_line(source: &mut Source, line: &Line, plain: Style) {
-    for g in line.glyphs.iter().filter(|g| !g.ch.is_whitespace()) {
-        let style = Style { bold: g.style.bold && !plain.bold, italic: g.style.italic && !plain.italic };
-        source.push((g.ch, style));
     }
 }
 
@@ -411,31 +390,5 @@ mod tests {
         assert_eq!(styled_inlines("abc", &[]), vec![text("abc")]);
         let src = source(&[("ab", BOLD)]);
         assert_eq!(styled_inlines("abX", &src), vec![Inline::Strong(vec![text("abX")])]);
-    }
-
-    #[test]
-    fn a_body_set_in_bold_is_not_marked() {
-        use crate::pdf_reader::glyphs::Glyph;
-        use std::sync::Arc;
-        let glyph = |ch: char, bold: bool| Glyph {
-            ch,
-            left: 0.0,
-            right: 1.0,
-            bottom: 0.0,
-            top: 1.0,
-            size: 10.0,
-            font: Arc::from("F"),
-            mono: false,
-            style: Style { bold, italic: false },
-        };
-        let mut glyphs: Vec<Glyph> = "abcdef".chars().map(|c| glyph(c, true)).collect();
-        glyphs.push(glyph('x', false));
-        let line = Line::from_glyphs(1, glyphs).unwrap();
-        let pages = vec![PageLines { number: 1, width: 100.0, height: 100.0, bottom: 0.0, lines: vec![line] }];
-        let plain = plain_style(&pages);
-        assert_eq!(plain, BOLD);
-        let mut src = Source::new();
-        push_line(&mut src, &pages[0].lines[0], plain);
-        assert!(src.iter().all(|(_, s)| *s == PLAIN));
     }
 }

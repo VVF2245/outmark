@@ -16,11 +16,12 @@ use std::sync::Arc;
 
 use outmark_core::{Block, BlockKind, ConversionWarning, Document, Inline};
 
-use super::clean::{MarginBands, body_size, join_lines, strip_dot_leaders};
+use super::clean::{MarginBands, PARAGRAPH_GAP, body_size, join_lines, strip_dot_leaders};
+use super::emphasis::{plain_style, push_line};
 use super::lines::{Line, PageLines};
 use super::repeated::{RepeatedText, lines_to_remove};
 use super::slides::{Bullet, list_blocks, list_blocks_at, split_marker, text_start};
-use super::style::{Source, Style, plain_style, push_line, styled_inlines};
+use super::style::{Source, Style, styled_inlines};
 use super::tables::{self, TableSpan};
 use super::toc::{self, TocLine, TocSpan};
 
@@ -45,8 +46,6 @@ const TITLE_PAGE_SPAN: u32 = 4;
 const MAX_TITLE_PAGE_COUNT: usize = 3;
 /// Markdown has six heading levels.
 const MAX_HEADING_LEVEL: usize = 6;
-/// A line further than this many line pitches below the previous one starts a paragraph.
-pub(super) const PARAGRAPH_GAP: f32 = 1.35;
 /// A heading line closer than this (in line heights) below the previous one is the same heading.
 const HEADING_WRAP_GAP: f32 = 1.4;
 /// A line indented by more than this many line heights starts a new paragraph.
