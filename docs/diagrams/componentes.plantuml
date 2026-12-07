@@ -1,0 +1,105 @@
+@startuml componentes
+' Diagrama de componentes — generado a partir de: src-tauri/src/lib.rs, jobs.rs, launch/mod.rs,
+' shell_menu.rs, settings.rs, reveal.rs, src-tauri/Cargo.toml, tauri.conf.json, capabilities/default.json,
+' crates/tools/src/{registry,file_info}.rs, crates/engines/src/{markdown,markdown_writer,pdf,pdf_reader},
+' src/shared/ipc/index.ts, src/shared/store.ts
+' Revísalo: puede contener decisiones de modelado discutibles.
+skinparam componentStyle rectangle
+skinparam shadowing false
+left to right direction
+
+actor "Usuario" as USER
+component "Explorador de Windows\n(menú del clic derecho)" as EXPLORER
+
+package "Frontend (WebView, ventana «main»)" {
+  component "UI React\n(app + features)" as UI
+  component "Cliente IPC\n(shared/ipc)" as IPC
+  database "localStorage\n(preferencias, carpeta elegida)" as LS
+}
+
+package "Proceso Rust: OutMark.exe (src-tauri)" {
+  component "Comandos Tauri\n(lib.rs, 20 comandos)" as CMD
+  component "JobManager\n(cola única + hilo trabajador)" as JOBS
+  component "Arranque por línea de comandos\n(launch: Collector, flush, watch)" as LAUNCH
+  component "Menú contextual\n(shell_menu)" as SHELLMENU
+  component "SettingsStore\n(settings)" as SETTINGS
+  component "Mostrar en carpeta\n(reveal)" as REVEAL
+  component "tauri-plugin-single-instance" as P_SINGLE <<plugin>>
+  component "tauri-plugin-notification" as P_NOTIF <<plugin>>
+  component "tauri-plugin-dialog" as P_DIALOG <<plugin>>
+
+  package "outmark-tools" {
+    component "Registry" as REG
+    component "MdToPdf" as MD2PDF
+    component "PdfToMd" as PDF2MD
+  }
+
+  package "outmark-engines" {
+    component "markdown\n(lector MD)" as E_MD
+    component "markdown_writer\n(escritor MD)" as E_MDW
+    component "pdf\n(escritor PDF)" as E_PDF
+    component "pdf_reader\n(lector PDF)" as E_PDFR
+  }
+
+  interface "Tool" as I_TOOL
+  interface "JobSink" as I_SINK
+}
+
+component "pulldown-cmark" as PULLDOWN <<crate>>
+component "Typst embebido\n(typst, typst-pdf, typst-assets)" as TYPST <<crate>>
+component "PDFium\n(pdfium.dll / libpdfium.dylib)" as PDFIUM <<lib dinámica>>
+folder "Sistema de archivos\n(entradas y resultados)" as FS
+file "options.json\n(carpeta de configuración de la app)" as OPTIONS
+database "Registro de Windows\nHKCU\\Software\\Classes" as REGISTRY
+component "Notificaciones del sistema" as OSNOTIF
+
+' --- frontend
+USER --> UI
+UI --> IPC
+UI --> LS
+IPC --> CMD : invoke("start_jobs", "list_tools",\n"take_launch_actions", "shell_menu_add"...)
+IPC --> P_DIALOG : open() (elegir archivos / carpeta)
+CMD ..> IPC : emit("job-updated")
+LAUNCH ..> IPC : emit("launch-actions")
+
+' --- dentro del proceso Rust
+CMD --> JOBS
+CMD --> SETTINGS
+CMD --> REVEAL
+CMD --> SHELLMENU
+CMD --> LAUNCH : take_launch_actions\nset_ui_language
+CMD --> E_PDFR : file_info -> page_count\n(vía outmark_tools::file_info)
+CMD -- I_SINK : TauriSink
+JOBS --> I_SINK
+JOBS --> REG
+JOBS --> I_TOOL : run(request, progress, cancel)
+LAUNCH --> JOBS : start(request)
+LAUNCH --> SETTINGS : opciones guardadas, idioma
+LAUNCH --> P_NOTIF
+SHELLMENU --> SETTINGS
+SHELLMENU --> REG
+P_SINGLE ..> LAUNCH : forwarded(argv, cwd)\n(procesos 2..n)
+
+REG --> MD2PDF
+REG --> PDF2MD
+MD2PDF -- I_TOOL
+PDF2MD -- I_TOOL
+MD2PDF --> E_MD
+MD2PDF --> E_PDF
+PDF2MD --> E_PDFR
+PDF2MD --> E_MDW
+
+' --- dependencias externas
+E_MD --> PULLDOWN
+E_PDF --> TYPST
+E_PDFR --> PDFIUM : carga dinámica
+MD2PDF --> FS : lee .md, escribe .pdf
+PDF2MD --> FS : lee .pdf, escribe .md\n+ carpeta <nombre>_images
+E_MD --> FS : lee imágenes enlazadas
+SETTINGS --> OPTIONS : lee / escribe (archivo temporal + reemplazo)
+SHELLMENU --> REGISTRY : winreg
+P_NOTIF --> OSNOTIF
+REVEAL --> EXPLORER : explorer /select
+EXPLORER --> LAUNCH : arranca OutMark.exe --convert|--open\n<tool> "%1" (un proceso por archivo)
+REGISTRY ..> EXPLORER : entradas del submenú "OutMark"
+@enduml

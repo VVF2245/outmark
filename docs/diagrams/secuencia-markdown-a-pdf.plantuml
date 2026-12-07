@@ -1,0 +1,59 @@
+@startuml secuencia-markdown-a-pdf
+' Diagrama de secuencia (conversión Markdown -> PDF) — generado a partir de:
+' crates/tools/src/md_to_pdf.rs, crates/tools/src/paths.rs, crates/engines/src/markdown.rs,
+' crates/engines/src/pdf/{mod,markup,world}.rs, src-tauri/src/jobs.rs
+' Revísalo: puede contener decisiones de modelado discutibles.
+skinparam shadowing false
+autonumber
+
+participant "Hilo trabajador\n(JobManager)" as W
+participant "MdToPdf" as T
+participant "paths" as P
+participant "markdown\n(parse_markdown)" as MD
+participant "pulldown-cmark" as PC
+participant "pdf\n(render_pdf)" as PDF
+participant "markup\n(to_typst)" as MK
+participant "MemoryWorld" as WORLD
+participant "Typst\n(typst + typst-pdf)" as TYPST
+database "Sistema de archivos" as FS
+
+ref over W
+  Igual que en secuencia-pdf-a-markdown:
+  invoke("start_jobs") -> JobManager.start -> cola -> Running
+end ref
+
+W -> T : run(request, progress, cancel)
+T -> T : pdf_options(request)\n(paper, marginCm 1..5, fontSizePt 8..16)
+T -> P : check_extension(.md / .markdown)
+T -> FS : std::fs::read(entrada)
+note right of T : UTF-8 inválido -> ConversionError::Corrupt
+T -> MD : parse_markdown(texto, carpeta de la entrada)
+MD -> PC : eventos CommonMark/GFM
+MD -> FS : lee imágenes enlazadas (relativas)
+MD --> T : ParseOutput {document, warnings}\n(p. ej. imageMissing)
+T ->> W : progress.report(0,4)
+
+T -> PDF : render_pdf(document, options)
+PDF -> MK : to_typst(document, options)
+MK --> PDF : marcado Typst
+PDF -> WORLD : new(marcado, assets en memoria)
+note right of WORLD
+  Sin sistema de archivos, sin red,
+  sin fuentes del sistema (typst-assets)
+  y fecha fija: salida reproducible.
+end note
+PDF -> TYPST : typst::compile(world) y typst_pdf::pdf()
+TYPST --> PDF : bytes PDF
+PDF --> T : Vec<u8>
+
+T -> P : claim_path(output_path(entrada, output_dir, "pdf"))
+P -> FS : crea "x.pdf" o "x (1).pdf"
+T -> FS : write_all(bytes)
+T ->> W : progress.report(1,0)
+T --> W : Ok(ConversionOutcome)
+
+note over T
+  cancel.check() entre cada paso:
+  si se pidió cancelar -> Err(Cancelled).
+end note
+@enduml

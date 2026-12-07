@@ -1,0 +1,86 @@
+@startuml secuencia-pdf-a-markdown
+' Diagrama de secuencia (conversión PDF -> Markdown desde la ventana) — generado a partir de:
+' src/features/convert/ToolScreen.tsx, src/features/jobs/useJobs.ts, src/shared/ipc/index.ts,
+' src-tauri/src/lib.rs, src-tauri/src/jobs.rs, crates/tools/src/pdf_to_md.rs, crates/tools/src/paths.rs,
+' crates/engines/src/pdf_reader/{glyphs,lines,images,notes,slides,pdfium}.rs, crates/engines/src/markdown_writer.rs
+' Revísalo: puede contener decisiones de modelado discutibles.
+skinparam shadowing false
+autonumber
+
+actor Usuario
+participant "ToolScreen\n(React)" as UI
+participant "useJobs\n(React)" as UJ
+participant "start_jobs\n(comando Tauri)" as CMD
+participant "JobManager" as JM
+participant "Hilo trabajador\n(worker / run_one)" as W
+participant "PdfToMd" as T
+participant "pdf_reader" as PR
+participant "PDFium" as PDFIUM
+participant "markdown_writer" as MW
+participant "paths" as P
+database "Sistema de archivos" as FS
+
+Usuario -> UI : elige PDFs, opciones y "Convertir"
+UI -> CMD : invoke("start_jobs", {request})
+CMD -> JM : start(request)
+JM -> JM : registry.get("pdf_to_md")
+JM -> JM : un Job (Queued) por entrada,\nmismo lote "batch-N", a la cola
+JM ->> UJ : emit("job-updated", job) por cada Job
+JM --> CMD : Vec<Job>
+CMD --> UI : Job[]
+JM ->> W : ready.notify_one()
+
+W -> W : queue.pop_front()
+W ->> UJ : job-updated (Running, progress 0)
+W -> T : run(request de 1 entrada, progress, cancel)
+T -> P : check_extension(.pdf)
+T -> PR : extract_pages_with(pdfium, Path, first, last, callback)
+PR -> PDFIUM : with_document() / glifos por página
+PDFIUM --> PR : glifos posicionados
+loop por página leída
+  PR -> T : callback(leídas, total)
+  T ->> UJ : progress.report(0..0,5) -> job-updated
+end
+T -> PR : group_lines(page)  (glifos -> líneas)
+
+opt images != "none"
+  T -> PR : extract_media() y filter_images()
+  PR -> PDFIUM : objetos imagen
+end
+
+alt mode = "auto"
+  T -> T : looks_like_notes(pages)\n(mayoría vertical = apuntes)\naviso modeChosenNotes / modeChosenSlides
+end
+alt apuntes
+  T -> PR : notes_to_document(pages)
+else diapositivas
+  T -> PR : slides_to_document(pages)
+  opt images = auto | all y hay diapositivas con diagramas
+    T -> PR : render_pages() (aviso pageRendered)
+    PR -> PDFIUM : renderiza página a PNG
+  end
+end
+PR --> T : (Document, avisos)
+T -> PR : add_media(document, imágenes, renders)
+
+T -> P : output_path(), claim_dir() si hay imágenes,\nclaim_path() (nunca sobrescribe: "x (1).md")
+P -> FS : crea archivo .md vacío
+T -> MW : to_markdown(document, "<nombre>_images")
+MW --> T : MarkdownOutput {text, images}
+T -> FS : escribe imágenes y texto .md
+T --> W : Ok(ConversionOutcome {outputs, report})
+
+alt Ok(outcome)
+  W ->> UJ : job-updated (Succeeded)
+else Err(Cancelled)
+  W ->> UJ : job-updated (Cancelled)
+else Err(error) o pánico
+  W ->> UJ : job-updated (Failed {error})
+end
+UJ -> UI : lista de trabajos actualizada
+
+note over T, FS
+  Si falla la escritura, se borran el .md, la carpeta
+  _images y la carpeta propia (no deja medio resultado).
+end note
+@enduml

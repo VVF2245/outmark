@@ -1,0 +1,73 @@
+@startuml secuencia-clic-derecho-convertir
+' Diagrama de secuencia (clic derecho -> "Convertir" en segundo plano, sin ventana) — generado a partir de:
+' src-tauri/src/lib.rs (run), src-tauri/src/launch/{mod,args,collect,plan,report}.rs,
+' src-tauri/src/jobs.rs, src-tauri/src/settings.rs, src-tauri/src/shell_menu.rs (command_line)
+' Revísalo: puede contener decisiones de modelado discutibles.
+skinparam shadowing false
+autonumber
+
+actor Usuario
+participant "Explorador\nde Windows" as EXP
+participant "Proceso 1\nOutMark.exe (run/setup)" as P1
+participant "Proceso 2\nOutMark.exe" as P2
+participant "single-instance\n(plugin)" as SI
+participant "Collector\n(hilo propio)" as COL
+participant "flush()" as FL
+participant "JobManager" as JM
+participant "SettingsStore" as ST
+participant "watch()\n(hilo propio)" as WA
+participant "Notificaciones\n(plugin)" as NOTIF
+participant "Ventana main" as WIN
+
+Usuario -> EXP : selecciona a.pdf y b.pdf,\nOutMark > Convertir
+EXP -> P1 : "OutMark.exe" --convert pdf_to_md "a.pdf"
+EXP -> P2 : "OutMark.exe" --convert pdf_to_md "b.pdf"
+
+P1 -> P1 : ¿argv[1] == --uninstall-cleanup? (no)
+P1 -> P1 : Builder + plugins, setup():\nmanage(JobManager, ToolsConfig, SettingsStore),\nshell_menu::repair_at_startup()
+P1 -> P1 : launch::start(): args::from_process()\nmode = Convert -> sin ventana
+P1 -> COL : spawn run(flush)
+P1 -> COL : push(a.pdf)
+
+P2 -> SI : se detecta otra instancia
+SI -> P1 : forwarded(argv, cwd)
+note right of P2 : el proceso 2 termina
+P1 -> COL : push(b.pdf)  (rutas relativas -> absolutas con cwd)
+
+COL -> COL : espera QUIET = 500 ms sin llegadas
+COL -> FL : flush([a.pdf, b.pdf])
+FL -> FL : group(): un grupo por (modo, herramienta)
+FL -> FL : plan::split_files(): acepta por extensión,\nel resto cuenta como "skipped"
+FL -> ST : saved_options(pdf_to_md)
+FL -> JM : start(request {inputs, output_dir: None, opciones guardadas})
+JM --> FL : Jobs (mismo lote)
+FL -> WA : tracker.add(lotes) y spawn watch()
+
+loop cada POLL_EVERY = 300 ms
+  WA -> JM : list()
+  WA -> WA : tracker.poll() hasta Poll::Done
+end
+
+WA -> WA : finish(): summarize()
+WA -> NOTIF : notify(texto en el idioma guardado\n"uiLanguage" de options.json)
+
+alt hay problemas y no hay ventana
+  WA -> WA : queue(LaunchAction::Jobs {lotes})
+  WA -> WIN : show_main_window() -> crea la ventana
+  WIN -> P1 : invoke("take_launch_actions")
+  P1 --> WIN : [Jobs {batches}]
+  WIN -> WIN : navega a la pantalla Trabajos
+else todo bien y nada pendiente (is_idle)
+  WA -> WA : espera EXIT_DELAY = 1 s,\ncomprueba is_idle() otra vez
+  WA -> P1 : app.exit(0)
+end
+
+note over P1
+  RunEvent::ExitRequested sin ventana:
+  keep_running() (tracker ocupado) -> prevent_exit().
+end note
+note over EXP
+  Sin ventana, los resultados van junto
+  a cada original (output_dir = None).
+end note
+@enduml
