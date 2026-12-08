@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use outmark_core::ConversionError;
 use pdfium_render::prelude::{PdfFontWeight, PdfPageIndex};
+use unicode_normalization::UnicodeNormalization;
 
 use super::pdfium::{PdfSource, PdfiumLocation, with_document};
 use super::style::{Style, font_style};
@@ -130,12 +131,17 @@ pub fn extract_pages_with(
             // names (`T3Font_0`, `F1`) can stand for different fonts on different pages.
             let mut styles: HashMap<String, Style> = HashMap::new();
             let mut raw: Vec<(Glyph, f32)> = Vec::new();
-            for c in text.chars().iter() {
+            let all = text.chars();
+            let mut chars = all.iter().peekable();
+            while let Some(c) = chars.next() {
                 // Synthetic characters (line ends PDFium adds) are not part of the document.
                 if c.is_generated().unwrap_or(false) {
                     continue;
                 }
-                let Some(ch) = c.unicode_char() else { continue };
+                let next_unit = chars.peek().map(|n| n.unicode_value());
+                let (decoded, joined) = decode_unit(c.unicode_value(), next_unit);
+                let low_half = if joined { chars.next() } else { None };
+                let Some(ch) = decoded.map(plain_math_letter) else { continue };
                 // PDFium writes U+0002 for the hyphen that ends a line broken inside a word.
                 // Keep it as a hyphen: `join_lines` removes it again when the word is rejoined.
                 let ch = if ch == '' { '-' } else { ch };
@@ -147,7 +153,19 @@ pub fn extract_pages_with(
                 if size <= 0.0 {
                     continue;
                 }
-                let Ok(bounds) = c.loose_bounds() else { continue };
+                // the box of a joined character may be on either half, or split between them
+                let low_box = low_half
+                    .and_then(|h| h.loose_bounds().ok())
+                    .filter(|b| b.width().value > 0.0 && b.height().value > 0.0);
+                let Some(bounds) = c.loose_bounds().ok().or(low_box) else { continue };
+                let (mut left, mut right) = (bounds.left().value, bounds.right().value);
+                let (mut bottom, mut top) = (bounds.bottom().value, bounds.top().value);
+                if let Some(more) = low_box {
+                    left = left.min(more.left().value);
+                    right = right.max(more.right().value);
+                    bottom = bottom.min(more.bottom().value);
+                    top = top.max(more.top().value);
+                }
                 let name = c.font_name();
                 let style = match styles.get(&name) {
                     Some(style) => *style,
@@ -170,10 +188,10 @@ pub fn extract_pages_with(
                 raw.push((
                     Glyph {
                         ch,
-                        left: bounds.left().value,
-                        right: bounds.right().value,
-                        bottom: bounds.bottom().value,
-                        top: bounds.top().value,
+                        left,
+                        right,
+                        bottom,
+                        top,
                         size,
                         font,
                         mono: c.font_is_fixed_pitch(),
@@ -197,6 +215,40 @@ pub fn extract_pages_with(
         }
         Ok(pages)
     })
+}
+
+/// The character PDFium reports as the UTF-16 code unit `unit`, joined with `next` when the
+/// two are the halves of a character beyond U+FFFF: math letters such as 𝐴 (U+1D434) come as
+/// `0xD835 0xDC34`, and each half on its own is not a character. Returns the character and
+/// whether `next` was used.
+fn decode_unit(unit: u32, next: Option<u32>) -> (Option<char>, bool) {
+    match (unit, next) {
+        (0xD800..=0xDBFF, Some(low @ 0xDC00..=0xDFFF)) => {
+            (char::from_u32(0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00)), true)
+        }
+        _ => (char::from_u32(unit), false),
+    }
+}
+
+/// Math letters written as plain letters: italic `𝐴`, bold `𝐀`, sans-serif, monospace and their
+/// digits and Greek letters (`𝜋` -> `π`), and the italic `ℎ` (U+210E). They only differ in
+/// style, which Markdown cannot show, and as plain letters they read and search well.
+///
+/// Script, fraktur and double-struck letters stay as they are: they mean something else
+/// (`ℝ` is the real numbers, not `R`).
+fn plain_math_letter(c: char) -> char {
+    let code = c as u32;
+    let styled = matches!(code, 0x1D400..=0x1D7FF) || c == '\u{210E}';
+    // script, bold script, fraktur, double-struck, bold fraktur; double-struck digits
+    let distinct = matches!(code, 0x1D49C..=0x1D59F | 0x1D7D8..=0x1D7E1);
+    if !styled || distinct {
+        return c;
+    }
+    let mut plain = std::iter::once(c).nfkc();
+    match (plain.next(), plain.next()) {
+        (Some(single), None) => single,
+        _ => c,
+    }
 }
 
 /// The numeric weight (400 regular, 700 bold) of a PDFium weight.
@@ -350,6 +402,28 @@ mod tests {
         let raw = vec![(glyph('a'), 90.0), (glyph('b'), 90.0), (glyph('x'), 0.0)];
         let kept: String = keep_dominant_direction(raw).iter().map(|g| g.ch).collect();
         assert_eq!(kept, "ab");
+    }
+
+    #[test]
+    fn the_two_halves_of_a_math_letter_make_one_character() {
+        assert_eq!(decode_unit(0xD835, Some(0xDC34)), (Some('\u{1D434}'), true));
+        assert_eq!(decode_unit(0x41, Some(0xDC34)), (Some('A'), false));
+        // a half on its own is still not a character
+        assert_eq!(decode_unit(0xD835, Some(0x41)), (None, false));
+        assert_eq!(decode_unit(0xD835, None), (None, false));
+    }
+
+    #[test]
+    fn math_letters_become_plain_letters_but_not_the_ones_with_another_meaning() {
+        let plain: String = "\u{1D434}\u{1D44F}\u{210E}\u{1D400}\u{1D5BA}\u{1D68A}\u{1D70B}\u{1D7CF}"
+            .chars()
+            .map(plain_math_letter)
+            .collect();
+        assert_eq!(plain, "AbhAaaπ1");
+        // double-struck, fraktur, script; and ordinary text and symbols
+        for kept in ['\u{211D}', '\u{1D538}', '\u{1D504}', '\u{1D49C}', '\u{1D7D8}', 'ℏ', '⋅', 'é', 'Z'] {
+            assert_eq!(plain_math_letter(kept), kept);
+        }
     }
 
     #[test]

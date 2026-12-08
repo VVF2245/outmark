@@ -46,7 +46,7 @@ fn assert_size(actual: f32, expected: f32) {
 #[test]
 fn committed_pdfs_match_their_typst_sources() {
     let Some(location) = test_support::pdfium() else { return };
-    for name in ["slides", "notes", "twocol", "table", "clauses", "images", "diagram", "repeated", "multiline-header", "toc", "emphasis"] {
+    for name in ["slides", "notes", "twocol", "table", "clauses", "images", "diagram", "repeated", "multiline-header", "toc", "emphasis", "math"] {
         let source = std::fs::read_to_string(fixtures_dir().join(format!("{name}.typ"))).unwrap();
         let fresh = compile_typst(&source, super::images::fixture_assets()).expect("fixture source compiles");
         let committed = lines_of(&location, PdfSource::Path(&fixtures_dir().join(format!("{name}.pdf"))));
@@ -877,4 +877,23 @@ fn bold_and_italic_are_kept_in_slide_bullets() {
     let text = to_markdown(&document, "emphasis_images").text;
     assert!(text.contains("- **Nota:** el taller cierra"), "{text}");
     assert!(text.contains("leer **todas las normas** con calma"), "{text}");
+}
+
+#[test]
+fn formulas_keep_their_letters() {
+    use crate::markdown_writer::to_markdown;
+    use crate::pdf_reader::notes::{NoteOptions, notes_to_document};
+
+    let Some(pages) = read("math.pdf") else { return };
+    let (document, _) = notes_to_document(&pages, NoteOptions::default());
+    let text = to_markdown(&document, "math_images").text;
+    // math letters beyond U+FFFF used to vanish (`= ⋅ ℎ`); they come out as plain letters
+    assert!(text.contains("A = b ⋅ h"), "{text}");
+    assert!(text.contains("L = 2πr"), "{text}");
+    // the double-struck R keeps its meaning
+    assert!(text.contains('ℝ'), "{text}");
+    // Known, unrelated to the letters: the golden still joins two paragraphs (`Para todo número`)
+    // and glues the display formula to the next paragraph (`E = mc Un párrafo`). When paragraph
+    // detection is fixed, regenerate it.
+    assert_golden("math.expected.md", &text);
 }
