@@ -892,8 +892,9 @@ fn formulas_keep_their_letters() {
     assert!(text.contains("L = 2πr"), "{text}");
     // the double-struck R keeps its meaning
     assert!(text.contains('ℝ'), "{text}");
-    // Known, unrelated to the letters: the golden still joins two paragraphs (`Para todo número`)
-    // and glues the display formula to the next paragraph (`E = mc Un párrafo`). When paragraph
-    // detection is fixed, regenerate it.
+    // a short page: its pitch comes from the one wrapped paragraph, so the paragraphs and the
+    // display formula stay apart
+    assert!(text.contains("L = 2πr.\n\nPara todo número"), "{text}");
+    assert!(text.contains("\n\nE = mc\n\nUn párrafo normal"), "{text}");
     assert_golden("math.expected.md", &text);
 }
