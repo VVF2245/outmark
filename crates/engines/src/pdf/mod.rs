@@ -116,4 +116,42 @@ mod tests {
             render_pdf(&doc, &PdfOptions { paper: Paper::Letter, ..Default::default() }).unwrap();
         assert_ne!(a4, letter);
     }
+
+    #[test]
+    fn headings_follow_the_markdown_viewer_scale() {
+        use crate::pdf_reader::{PdfSource, extract_pages, group_lines, test_support};
+        let Some(location) = test_support::pdfium() else { return };
+        let md = "# Uno\n\n## Dos\n\n### Tres\n\n#### Cuatro\n\n##### Cinco\n\n###### Seis\n\nTexto del cuerpo.\n";
+        let pdf = test_support::pdf_from_markdown(md);
+        let pages = extract_pages(&location, PdfSource::Bytes(&pdf), 1, 0).unwrap();
+        let lines = group_lines(pages.into_iter().next().unwrap()).lines;
+        let size = |text: &str| lines.iter().find(|l| l.text == text).map(|l| l.size).unwrap_or_else(|| panic!("{text} missing"));
+        let body = size("Texto del cuerpo.");
+        // the reader rounds sizes to 0.1 pt: 0.02 of an 11 pt body (0.22 pt) leaves room for it
+        for (text, factor) in [("Uno", 2.0), ("Dos", 1.5), ("Tres", 1.25), ("Cuatro", 1.0), ("Cinco", 0.875), ("Seis", 0.85)] {
+            let ratio = size(text) / body;
+            assert!((ratio - factor).abs() < 0.02, "{text}: {ratio} times the body, expected {factor}");
+        }
+    }
+
+    #[test]
+    fn an_underlined_heading_is_never_left_alone_at_the_bottom_of_a_page() {
+        use crate::pdf_reader::{PdfSource, extract_pages, group_lines, test_support};
+        let Some(location) = test_support::pdfium() else { return };
+        // push an `##` heading down line by line: it crosses to page 2 within this range (at 33)
+        for filler in 20..=45 {
+            let mut md: String = (1..=filler).map(|i| format!("Línea de relleno {i}.\n\n")).collect();
+            md.push_str("## Título final\n\nPárrafo siguiente.\n");
+            let pdf = test_support::pdf_from_markdown(&md);
+            let pages = extract_pages(&location, PdfSource::Bytes(&pdf), 1, 0).unwrap();
+            let page_of = |text: &str| {
+                pages
+                    .iter()
+                    .find(|p| group_lines((*p).clone()).lines.iter().any(|l| l.text == text))
+                    .map(|p| p.number)
+                    .unwrap_or_else(|| panic!("{text} missing"))
+            };
+            assert_eq!(page_of("Título final"), page_of("Párrafo siguiente."), "{filler} filler lines");
+        }
+    }
 }
