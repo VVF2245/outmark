@@ -29,5 +29,8 @@ cargo run -p outmark-engines --example gen_fixtures
   nested list).
 - `emphasis.typ`: notes with bold, italic and both in paragraphs and list items, a whole
   paragraph in bold and a heading (already bold) that must not be marked again.
+- `math.typ`: notes with formulas whose letters are beyond U+FFFF (italic A, b, pi), the italic h
+  and a double-struck R: they come out as plain letters, and the R keeps its meaning. It is also a
+  short page (four line gaps): its paragraphs and display formula must stay apart.
 
 Real PDFs for manual checks go in `fixtures/private/` (ignored by git).

@@ -66,6 +66,8 @@ const FIRST_LINE_INDENT_MAX: f32 = 3.0;
 const MONO_ADVANCE: f32 = 0.6;
 /// Line pitch as a fraction of the body size when it cannot be measured.
 const DEFAULT_PITCH: f32 = 1.2;
+/// A gap between lines smaller than this fraction of the body size is not the line pitch.
+const MIN_PITCH: f32 = 0.9;
 
 /// Converts running text into a [`Document`].
 ///
@@ -373,15 +375,17 @@ fn pitch_of(lines: &[&Line], body: f32) -> f32 {
             a.page == b.page && !a.mono && !b.mono && (a.size - b.size).abs() < 0.5
         })
         .map(|w| w[0].baseline - w[1].baseline)
-        .filter(|gap| *gap > 0.5 * body && *gap < 2.2 * body)
+        // lines never sit closer than their size: a smaller gap is a script or a formula part
+        .filter(|gap| *gap > MIN_PITCH * body && *gap < 2.2 * body)
         .collect();
     if gaps.is_empty() {
         return DEFAULT_PITCH * body;
     }
-    // lower quartile, not the median: paragraph gaps are bigger than line gaps, and a text
-    // of short paragraphs must not stretch the pitch
+    // The pitch breaks paragraphs and helps find tables and repeated text. Lower quartile, not
+    // the median: paragraph gaps are bigger than line gaps. Rounded down: with four gaps or
+    // fewer it is the smallest one.
     gaps.sort_by(f32::total_cmp);
-    gaps[gaps.len() / 4]
+    gaps[(gaps.len() - 1) / 4]
 }
 
 /// True when the text ends a sentence: the next line may then start a new paragraph.
@@ -718,6 +722,28 @@ mod tests {
             })
             .collect();
         Line::from_glyphs(1, glyphs).unwrap()
+    }
+
+    #[test]
+    fn with_four_gaps_three_of_them_paragraph_breaks_the_pitch_is_the_line_gap() {
+        // one wrapped paragraph (gap 14.7) and three paragraph breaks
+        let lines: Vec<Line> = [742.7, 728.0, 707.3, 688.8, 666.1]
+            .iter()
+            .map(|baseline| text_line("texto de prueba", 70.0, *baseline, 11.0))
+            .collect();
+        let refs: Vec<&Line> = lines.iter().collect();
+        assert!((pitch_of(&refs, 11.0) - 14.7).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_gap_smaller_than_the_body_is_not_the_pitch() {
+        // a line only 6 pt below the previous one (a subscript left apart) among line gaps of 14.7
+        let lines: Vec<Line> = [742.7, 728.0, 722.0, 707.3, 692.6]
+            .iter()
+            .map(|baseline| text_line("texto de prueba", 70.0, *baseline, 11.0))
+            .collect();
+        let refs: Vec<&Line> = lines.iter().collect();
+        assert!((pitch_of(&refs, 11.0) - 14.7).abs() < 0.01);
     }
 
     fn item(line: &Line) -> Item<'_> {
