@@ -37,6 +37,12 @@ fn quote(text: &str) -> String {
     out
 }
 
+/// Heading sizes, H1 to H6, as a multiple of the text size (GitHub's Markdown scale).
+const HEADING_SIZES: [f32; 6] = [2.0, 1.5, 1.25, 1.0, 0.875, 0.85];
+/// The scale Typst applies to each heading level on top of ours (its own default style).
+/// Ours is divided by it; `headings_follow_the_markdown_viewer_scale` checks the result.
+const TYPST_HEADING_SCALE: [f32; 6] = [1.4, 1.2, 1.0, 1.0, 1.0, 1.0];
+
 /// Converts the document into a complete Typst source (preamble included).
 pub fn to_typst(doc: &Document, options: &PdfOptions) -> String {
     let lang = doc.metadata.language.as_deref().unwrap_or("es");
@@ -55,6 +61,20 @@ pub fn to_typst(doc: &Document, options: &PdfOptions) -> String {
     out.push_str("#show raw: set text(font: \"DejaVu Sans Mono\", size: 0.82em)\n");
     out.push_str("#show raw.where(block: true): it => block(fill: luma(245), inset: 8pt, radius: 3pt, width: 100%, it)\n");
     out.push_str("#show heading: set block(above: 1.4em, below: 0.8em)\n");
+    // Heading sizes as a Markdown viewer shows them (GitHub's scale), so the PDF looks the way
+    // the author saw the file: H1 and H2 clearly bigger and underlined, H5 and H6 smaller than
+    // the text. Typst's own scale (1.4, 1.2, then 1) hardly tells H1 from H2.
+    for (level, (size, typst)) in HEADING_SIZES.iter().zip(TYPST_HEADING_SCALE).enumerate() {
+        let em = size / typst;
+        out.push_str(&format!("#show heading.where(level: {}): set text(size: {em:.4}em)\n", level + 1));
+    }
+    // The underline wraps H1 and H2 in a block: it takes their spacing, and `sticky` keeps it on
+    // the page of the paragraph that follows, as a heading itself is kept.
+    out.push_str(
+        "#show heading.where(level: 1).or(heading.where(level: 2)): it => block(width: 100%, \
+         above: 1.4em, below: 0.8em, sticky: true, stroke: (bottom: 0.5pt + luma(210)), \
+         inset: (bottom: 0.3em), it)\n",
+    );
     out.push_str("#show table: set text(size: 0.92em)\n");
     out.push_str("#show link: set text(fill: rgb(\"#1a56db\"))\n");
     if let Some(title) = &doc.metadata.title {
