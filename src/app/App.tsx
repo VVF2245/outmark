@@ -62,8 +62,10 @@ export default function App() {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   // The default options each tool has saved; null until they are loaded.
   const [saved, setSaved] = useState<Record<string, OptionValues> | null>(null);
-  // Only the id of each tool's last batch: its jobs are read from `jobs`, which is up to date.
-  const [lastBatches, setLastBatches] = useState<Record<string, string>>({});
+  // Only the ids of the batches each tool started last (one per click on Convert, or two when
+  // files from the right-click menu go next to their originals): their jobs are read from
+  // `jobs`, which is up to date.
+  const [lastBatches, setLastBatches] = useState<Record<string, string[]>>({});
   // Ids of the finished jobs the user has had on the Jobs screen.
   const [seen, setSeen] = useState(NOTHING_SEEN);
 
@@ -228,11 +230,11 @@ export default function App() {
             advancedOpen={advancedOpen}
             onToggleAdvanced={() => setAdvancedOpen((now) => !now)}
             output={output}
-            lastBatch={jobs.filter((job) => job.batch === lastBatches[tool.id])}
+            lastBatch={jobs.filter((job) => lastBatches[tool.id]?.includes(job.batch))}
             onStarted={(created) => {
               created.forEach(upsert);
-              const batch = created[0]?.batch;
-              if (batch !== undefined) setLastBatches((all) => ({ ...all, [tool.id]: batch }));
+              const batches = [...new Set(created.map((job) => job.batch))];
+              if (batches.length > 0) setLastBatches((all) => ({ ...all, [tool.id]: batches }));
             }}
             onOpenJobs={() => navigate({ name: "jobs" })}
             onRetry={retry}

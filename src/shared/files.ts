@@ -32,15 +32,19 @@ export function splitAccepted(
  * The path itself is kept as received.
  */
 export function mergeFiles(current: string[], added: string[]): string[] {
-  const keyOf = (path: string) => path.normalize("NFC").toLowerCase();
-  const known = new Set(current.map(keyOf));
+  const known = new Set(current.map(pathKey));
   const merged = [...current];
   for (const path of added) {
-    const key = keyOf(path);
+    const key = pathKey(path);
     if (!known.has(key)) {
       known.add(key);
       merged.push(path);
     }
   }
   return merged;
+}
+
+/** What tells two paths apart for `mergeFiles`: the same file gives the same key. */
+export function pathKey(path: string): string {
+  return path.normalize("NFC").toLowerCase();
 }
