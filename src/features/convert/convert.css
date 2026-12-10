@@ -178,6 +178,11 @@
 .conv-file-icon { flex: none; align-self: center; margin-right: var(--space-2); }
 .conv-name-stem { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .conv-name-ext { flex: none; color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+/* a file from the right-click menu: its result goes next to the original, not to the folder */
+.conv-beside { display: block; margin-left: calc(18px + var(--space-2)); color: var(--muted); font-size: var(--text-sm); }
+/* sends that file to the chosen folder instead */
+.conv-beside-undo { padding: 0; border: 0; background: none; color: var(--fg); font: inherit; text-decoration: underline; cursor: pointer; }
+.conv-beside-undo:hover { text-decoration-thickness: 2px; }
 
 .conv-remove {
   display: inline-flex;

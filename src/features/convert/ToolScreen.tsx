@@ -10,7 +10,7 @@ import {
   type Job,
   type ToolDescriptor,
 } from "../../shared/ipc";
-import { addFiles, removeFiles, setValue, type Draft } from "../../shared/drafts";
+import { addFiles, destinationGroups, removeFiles, saveInFolder, setValue, startGroups, type Draft } from "../../shared/drafts";
 import { errorMessage } from "../../shared/errors";
 import { summarize } from "../../shared/batch";
 import { baseName, extensionOf, mergeFiles, splitAccepted } from "../../shared/files";
@@ -61,6 +61,8 @@ interface Props {
 type Failure =
   | { kind: "browseFailed"; error: ConversionError }
   | { kind: "startFailed"; error: ConversionError }
+  // one of the two batches started and the other did not: `notStarted` files stay in the list
+  | { kind: "startPartly"; notStarted: number; error: ConversionError }
   | { kind: "retryFailed"; error: ConversionError }
   | { kind: "revealFailed" };
 
@@ -75,6 +77,9 @@ function splitName(name: string): { stem: string; ext: string } {
 
 function failureText(failure: Failure): string {
   if (failure.kind === "revealFailed") return t("output.revealFailed");
+  if (failure.kind === "startPartly") {
+    return `${tn("convert.startPartly", failure.notStarted)}: ${errorMessage(failure.error)}`;
+  }
   const key =
     failure.kind === "browseFailed"
       ? "convert.browseFailed"
@@ -139,6 +144,7 @@ export function ToolScreen({
   const addedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const { files, values } = draft;
+  const besideOriginal = new Set(draft.beside);
   const infos = useFileInfo(files);
   const showPages = tool.inputs.includes("pdf");
 
@@ -174,18 +180,23 @@ export function ToolScreen({
   // index of the row to give the focus to once a removal has been rendered
   const focusAfterRemoval = useRef<number | "browse" | null>(null);
 
-  /** Adds files from a drop or from the file dialog: same filter, same list, same notice. */
-  function addPaths(paths: string[]) {
+  /** Adds files from a drop, the file dialog or the right-click menu: same filter, same list,
+   * same notice. Those from the menu (`beside`) are saved next to their originals. */
+  function addPaths(paths: string[], beside = false) {
     const accepted = latest.current.tool.inputs;
     const { ok, rejected: refused } = splitAccepted(paths, accepted);
     const before = knownFiles.current;
     const next = mergeFiles(before, ok);
     const newOnes = next.slice(before.length);
     knownFiles.current = next;
-    latest.current.onDraft((current) => addFiles(current, ok));
-    if (newOnes.length > 0) {
-      setAdded({ count: newOnes.length, ignored: refused.length });
-      setFresh(new Set(newOnes));
+    // a file already in the list that now comes from the menu changes destination: it is
+    // highlighted like a new one, so the change does not go unnoticed
+    const shown = latest.current.draft;
+    const marked = beside ? addFiles(shown, ok, true).beside.slice(shown.beside.length) : [];
+    latest.current.onDraft((current) => addFiles(current, ok, beside));
+    if (newOnes.length > 0) setAdded({ count: newOnes.length, ignored: refused.length });
+    if (newOnes.length > 0 || marked.length > 0) {
+      setFresh(new Set([...newOnes, ...marked]));
       clearTimeout(addedTimer.current);
       addedTimer.current = setTimeout(() => {
         setAdded(null);
@@ -196,7 +207,7 @@ export function ToolScreen({
   }
   const addPathsRef = useRef(addPaths);
   addPathsRef.current = addPaths;
-  useIncomingFiles(incoming, onIncomingTaken, addPaths);
+  useIncomingFiles(incoming, onIncomingTaken, (paths) => addPaths(paths, true));
 
   const browsingRef = useRef(false);
   async function browse() {
@@ -262,24 +273,30 @@ export function ToolScreen({
     startingRef.current = true;
     setStarting(true);
     setFailure(null);
-    const sent = now.files;
-    let jobs: Job[] | null = null;
+    // files from the right-click menu go next to their originals (`outputDir: null`), the
+    // others to the chosen folder: one batch each
+    let started: Awaited<ReturnType<typeof startGroups<Job>>>;
     try {
-      jobs = await startJobs({
-        toolId: current.id,
-        inputs: sent,
-        outputDir: folder.dir,
-        options: now.values,
-      });
-    } catch (reason) {
-      if (mounted.current) setFailure({ kind: "startFailed", error: toConversionError(reason) });
+      started = await startGroups(destinationGroups(now, now.files, folder.dir), (group) =>
+        startJobs({ toolId: current.id, ...group, options: now.values }),
+      );
     } finally {
       startingRef.current = false;
       if (mounted.current) setStarting(false);
     }
-    if (jobs === null) return; // the files stay in the list
+    const { jobs, sent, error } = started;
+    if (error !== undefined && mounted.current) {
+      const reason = toConversionError(error);
+      setFailure(
+        sent.length === 0
+          ? { kind: "startFailed", error: reason }
+          : { kind: "startPartly", notStarted: now.files.length - sent.length, error: reason },
+      );
+    }
+    if (sent.length === 0) return; // the files stay in the list
     latest.current.onStarted(jobs);
-    // only the files that were sent: others may have been added while it was starting
+    // only the files that were sent: others may have been added while it was starting, and
+    // those of a group that failed to start stay
     latest.current.onDraft((d) => removeFiles(d, sent));
   }
 
@@ -466,6 +483,24 @@ export function ToolScreen({
                             <span className="conv-name-stem">{stem}</span>
                             {ext && <span className="conv-name-ext mono">{ext}</span>}
                           </span>
+                          {besideOriginal.has(path) && (
+                            <span className="conv-beside">
+                              {t("convert.besideOriginal")}
+                              {" · "}
+                              <button
+                                type="button"
+                                className="conv-beside-undo"
+                                aria-label={t("convert.saveInFolderFile", { name: baseName(path) })}
+                                onClick={(event) => {
+                                  // the link goes away: the focus stays in its row
+                                  event.currentTarget.closest("tr")?.querySelector<HTMLButtonElement>("button.conv-remove")?.focus();
+                                  onDraft((current) => saveInFolder(current, path));
+                                }}
+                              >
+                                {t("convert.saveInFolder")}
+                              </button>
+                            </span>
+                          )}
                         </td>
                         {showPages && (
                           <td className="conv-num mono">
