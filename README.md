@@ -27,7 +27,7 @@ Get the latest version from the [**Releases page**](https://github.com/VVF2245/o
 | **Windows** (64-bit), portable | `OutMark-<version>-windows-x64.zip` |
 | **macOS** (Apple Silicon and Intel) | `OutMark-<version>-macos-universal.zip` |
 
-On Windows, the installer is the easiest choice (versions after 0.2.0). It needs no administrator rights, adds OutMark to the Start menu and, if you want, to the desktop, and you uninstall it from the Windows settings like any other app. The portable zip and the macOS zip install nothing: unzip them and follow the guide inside, `LEEME.txt` in Spanish or, in versions after 0.1.0, also `README.txt` in English. The builds are not signed with a paid certificate, so your system shows a security warning the first time, and the guide explains how to continue.
+On Windows, the installer is the easiest choice (from version 0.3.0). It needs no administrator rights, adds OutMark to the Start menu and, if you want, to the desktop, and you uninstall it from the Windows settings like any other app. The portable zip and the macOS zip install nothing: unzip them and follow the guide inside, `LEEME.txt` in Spanish or, in versions after 0.1.0, also `README.txt` in English. The builds are not signed with a paid certificate, so your system shows a security warning the first time, and the guide explains how to continue.
 
 Version 0.1.0 is in Spanish. Later versions are in Spanish and English: they start in your system language, and you can change it in the settings. You can also [build it from source](#development).
 
@@ -37,7 +37,7 @@ Version 0.1.0 is in Spanish. Later versions are in Spanish and English: they sta
 
 | You have | You get |
 | --- | --- |
-| **Notes, articles and books** | Headings, paragraphs, lists, code blocks and multi-column text in reading order |
+| **Notes, articles and books** | Headings, paragraphs, lists, bold and italic, code blocks and multi-column text in reading order |
 | **Slide decks** | One section per slide, with its title and nested bullets |
 | **Tables** | Markdown tables, with numeric columns aligned |
 | **Tables of contents** | A nested list, with the page numbers of the PDF |
@@ -66,7 +66,7 @@ OutMark can add an "OutMark" submenu to the right-click menu of your files. The 
 - **PDF files:** "Open in OutMark" and "Convert to Markdown".
 - **Markdown files (`.md`, `.markdown`):** "Open in OutMark" and "Convert to PDF".
 - **Convert** opens no window. The results are saved next to the original files, and a notification tells you when it is done. If a file has warnings or errors, OutMark opens on the Jobs screen with that batch.
-- **Open** shows the tool with the files in its list and your saved options. You click Convert. If OutMark is already open, it uses the same window.
+- **Open** shows the tool with the files in its list and your saved options. You click Convert, and the results are saved next to the original files; "Save in the folder" sends one to your output folder instead. If OutMark is already open, it uses the same window.
 - **Several files:** select them all and use the entry once. They go together as a single batch. Files of the wrong type are skipped, and you are told. Explorer may hide the submenu when more than 15 files are selected.
 - **Windows 11:** the submenu is in "Show more options".
 - **Installed version:** uninstalling OutMark removes the entries too. Installing a new version over the old one keeps them.
@@ -83,7 +83,8 @@ Reading structure from a PDF is heuristic, so OutMark tells you what it could no
 ## Current limitations
 
 - **No OCR:** scanned or handwritten PDFs have no text to extract.
-- **Formatting:** bold and italic are not kept when reading a PDF.
+- **Formatting:** bold and italic are not marked in headings, tables or tables of contents, nor in a document that is bold from start to end.
+- **Formulas:** they come out as plain text, without their layout (fractions, superscripts and subscripts).
 - **Tables:** merged cells, cells with several lines in the body of a table and tables that cross a page are not understood. A header whose cells take several lines is joined, and the report says so to let you check it. Tables on slides stay as text, with a warning.
 - **Tables of contents:** only those with dot leaders are recognised, in documents (not in slides). A page footer that is kept splits the list in two.
 - **Images:** they are placed after the text of their page, not at their exact position. Some figures embedded by LaTeX are not found.
