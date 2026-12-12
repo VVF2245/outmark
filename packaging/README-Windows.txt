@@ -94,7 +94,8 @@ later in Settings, under "Right-click menu".
   tells you with a notification. If a file has warnings or errors,
   OutMark opens on the "Jobs" screen.
 - "Open in OutMark" opens the tool with the files in its list. You click
-  "Convert".
+  "Convert" and the result is saved next to the original. If you prefer
+  your usual folder, click "Save in the folder" on that file.
 - You can select several files at once: they are converted together, as
   a single batch. Explorer may hide the submenu if you select more than
   15 files.
