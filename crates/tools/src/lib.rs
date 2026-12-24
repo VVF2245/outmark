@@ -6,6 +6,7 @@ mod config;
 mod file_info;
 mod md_to_pdf;
 mod paths;
+mod pdf_document;
 mod pdf_to_md;
 mod registry;
 mod saved_options;

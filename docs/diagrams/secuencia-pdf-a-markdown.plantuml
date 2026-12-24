@@ -1,7 +1,7 @@
 @startuml secuencia-pdf-a-markdown
 ' Diagrama de secuencia (conversión PDF -> Markdown desde la ventana) — generado a partir de:
 ' src/features/convert/ToolScreen.tsx, src/features/jobs/useJobs.ts, src/shared/ipc/index.ts,
-' src-tauri/src/lib.rs, src-tauri/src/jobs.rs, crates/tools/src/pdf_to_md.rs, crates/tools/src/paths.rs,
+' src-tauri/src/lib.rs, src-tauri/src/jobs.rs, crates/tools/src/{pdf_to_md,pdf_document,paths}.rs,
 ' crates/engines/src/pdf_reader/{glyphs,lines,images,notes,slides,pdfium}.rs, crates/engines/src/markdown_writer.rs
 ' Revísalo: puede contener decisiones de modelado discutibles.
 skinparam shadowing false
@@ -13,7 +13,7 @@ participant "useJobs\n(React)" as UJ
 participant "start_jobs\n(comando Tauri)" as CMD
 participant "JobManager" as JM
 participant "Hilo trabajador\n(worker / run_one)" as W
-participant "PdfToMd" as T
+participant "PdfToMd\n(lee con pdf_document)" as T
 participant "pdf_reader" as PR
 participant "PDFium" as PDFIUM
 participant "markdown_writer" as MW
