@@ -92,7 +92,9 @@ después en Configuración, en "Clic derecho".
   original y avisa con una notificación. Si algún fichero tiene avisos o
   errores, se abre OutMark en "Trabajos".
 - "Abrir en OutMark" abre la herramienta con los ficheros en la lista.
-  Tú pulsas "Convertir".
+  Tú pulsas "Convertir" y el resultado se guarda junto al original. Si
+  prefieres tu carpeta de siempre, pulsa "Guardar en la carpeta" en ese
+  fichero.
 - Puedes elegir varios ficheros a la vez: se convierten juntos, como un
   solo lote. El explorador puede ocultar el submenú si eliges más de
   15 ficheros.

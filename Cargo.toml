@@ -6,7 +6,7 @@ members = ["crates/core", "crates/engines", "crates/tools", "src-tauri"]
 # `core` must never depend on any other crate of this workspace.
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "AGPL-3.0-only"
 publish = false
