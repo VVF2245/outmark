@@ -1,32 +1,18 @@
-//! PDF -> Markdown tool.
-//!
-//! Two modes: slides (every page is a slide, see `outmark_engines::pdf_reader::slides`) and
-//! notes (running text, see `outmark_engines::pdf_reader::notes`). The `mode` option picks one;
-//! `auto` looks at the page orientation and reports what it chose.
-//!
-//! Limit: the glyphs of the whole page range are held in memory at once (about 60 bytes
-//! per character, so a 500-page book takes a few tens of MB). The slide heuristics need
-//! document-wide statistics (body size, repeated footers), so the conversion cannot
-//! stream page by page without reading the PDF twice.
+//! PDF -> Markdown tool: reads the PDF (see `pdf_document`) and writes a `.md` with its images.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use outmark_core::{
-    CancelToken, ConversionError, ConversionOutcome, ConversionReport, ConversionRequest,
-    ConversionWarning, OptionChoice, OptionKind, OptionSpec, Progress, Tool, ToolCategory, ToolDescriptor,
+    CancelToken, ConversionError, ConversionOutcome, ConversionReport, ConversionRequest, Progress, Tool, ToolCategory,
+    ToolDescriptor,
 };
 use outmark_engines::markdown_writer::{MarkdownOutput, to_markdown};
-use outmark_engines::pdf_reader::images::{
-    ExtractedMedia, GRAPHIC_PAGE_SHAPES, RENDER_WIDTH_PX, add_media, extract_media, filter_images, render_pages,
-};
-use outmark_engines::pdf_reader::notes::{NoteOptions, notes_to_document};
-use outmark_engines::pdf_reader::repeated::RepeatedText;
-use outmark_engines::pdf_reader::slides::{SlideOptions, slides_to_document};
-use outmark_engines::pdf_reader::{PageLines, PdfSource, PdfiumLocation, extract_pages_with, group_lines};
+use outmark_engines::pdf_reader::PdfiumLocation;
 
 use crate::config::ToolsConfig;
 use crate::paths::{check_extension, claim_dir, claim_path, output_path};
+use crate::pdf_document::{PDF_EXTENSIONS, PdfReadOptions, pdf_option_specs, read_pdf};
 
 pub struct PdfToMd {
     pdfium: PdfiumLocation,
@@ -34,16 +20,10 @@ pub struct PdfToMd {
 
 impl PdfToMd {
     pub const ID: &'static str = "pdf_to_md";
-    const EXTENSIONS: [&'static str; 1] = ["pdf"];
 
     pub fn new(config: &ToolsConfig) -> Self {
         Self { pdfium: config.pdfium.clone() }
     }
-}
-
-/// A page number option: 0 (the default) means "no limit".
-fn page_option(request: &ConversionRequest, key: &str) -> u32 {
-    request.number_option(key).unwrap_or(0.0).max(0.0).round() as u32
 }
 
 /// The folder that goes with `<stem>.md`: `<stem>_images`.
@@ -63,147 +43,17 @@ fn write_markdown(file: &mut std::fs::File, folder: &Path, markdown: &MarkdownOu
     file.write_all(markdown.text.as_bytes())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Mode {
-    Auto,
-    Notes,
-    Slides,
-}
-
-impl Mode {
-    fn from_option(request: &ConversionRequest) -> Self {
-        match request.text_option("mode") {
-            Some("notes") => Self::Notes,
-            Some("slides") => Self::Slides,
-            _ => Self::Auto,
-        }
-    }
-}
-
-/// What to do with the images of the PDF.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ImagesMode {
-    /// Embedded images, and a picture of each slide that holds a diagram (slides mode).
-    Auto,
-    Embedded,
-    /// Like `Auto`, but icons and repeated logos are kept too.
-    All,
-    None,
-}
-
-impl ImagesMode {
-    fn from_option(request: &ConversionRequest) -> Self {
-        match request.text_option("images") {
-            Some("embedded") => Self::Embedded,
-            Some("all") => Self::All,
-            Some("none") => Self::None,
-            _ => Self::Auto,
-        }
-    }
-}
-
-/// The `repeatedText` option. Anything unknown is the default.
-fn repeated_text_option(request: &ConversionRequest) -> RepeatedText {
-    match request.text_option("repeatedText") {
-        Some("margins") => RepeatedText::Margins,
-        Some("none") => RepeatedText::Keep,
-        _ => RepeatedText::FirstOnly,
-    }
-}
-
-fn warning(code: &str, detail: String, page: Option<u32>) -> ConversionWarning {
-    ConversionWarning { code: code.to_string(), detail, page }
-}
-
-/// Most pages portrait: running text. Otherwise (landscape, or an even split): slides.
-fn looks_like_notes(pages: &[PageLines]) -> bool {
-    let portrait = pages.iter().filter(|p| p.height > p.width).count();
-    portrait * 2 > pages.len()
-}
-
 /// Name and description are translation keys, like every label of a descriptor.
 impl Tool for PdfToMd {
     fn descriptor(&self) -> ToolDescriptor {
-        // The first and last page share a row; 0 means "no limit" and the UI shows `zero`.
-        let page = |key: &str, label: &str, zero: &str| OptionSpec {
-            key: key.to_string(),
-            label: label.to_string(),
-            help: Some(format!("{label}.help")),
-            group: Some("option.pages".to_string()),
-            kind: OptionKind::Number {
-                min: 0.0,
-                max: 100_000.0,
-                default: 0.0,
-                step: 1.0,
-                zero_label: Some(zero.to_string()),
-            },
-            per_file: true,
-        };
         ToolDescriptor {
             id: Self::ID.to_string(),
             name: "tool.pdfToMd.name".to_string(),
             description: "tool.pdfToMd.description".to_string(),
             category: ToolCategory::Convert,
-            inputs: Self::EXTENSIONS.iter().map(|e| e.to_string()).collect(),
+            inputs: PDF_EXTENSIONS.iter().map(|e| e.to_string()).collect(),
             outputs: vec!["md".to_string()],
-            options: vec![
-                OptionSpec {
-                    key: "mode".to_string(),
-                    label: "option.mode".to_string(),
-                    help: None,
-                    group: None,
-                    kind: OptionKind::Choice {
-                        choices: ["auto", "notes", "slides"]
-                            .iter()
-                            .map(|m| OptionChoice {
-                                value: m.to_string(),
-                                label: format!("mode.{m}"),
-                                help: Some(format!("mode.{m}.help")),
-                            })
-                            .collect(),
-                        default: "auto".to_string(),
-                    },
-                    per_file: false,
-                },
-                OptionSpec {
-                    key: "images".to_string(),
-                    label: "option.images".to_string(),
-                    help: None,
-                    group: None,
-                    kind: OptionKind::Choice {
-                        choices: ["auto", "embedded", "all", "none"]
-                            .iter()
-                            .map(|m| OptionChoice {
-                                value: m.to_string(),
-                                label: format!("images.{m}"),
-                                help: Some(format!("images.{m}.help")),
-                            })
-                            .collect(),
-                        default: "auto".to_string(),
-                    },
-                    per_file: false,
-                },
-                page("firstPage", "option.firstPage", "pages.first"),
-                page("lastPage", "option.lastPage", "pages.last"),
-                OptionSpec {
-                    key: "repeatedText".to_string(),
-                    label: "option.repeatedText".to_string(),
-                    help: None,
-                    group: None,
-                    kind: OptionKind::Choice {
-                        choices: ["margins", "page", "none"]
-                            .iter()
-                            .map(|m| OptionChoice {
-                                value: m.to_string(),
-                                label: format!("repeatedText.{m}"),
-                                help: Some(format!("repeatedText.{m}.help")),
-                            })
-                            .collect(),
-                        default: "page".to_string(),
-                    },
-                    per_file: false,
-                },
-            ],
+            options: pdf_option_specs("images"),
         }
     }
 
@@ -213,11 +63,7 @@ impl Tool for PdfToMd {
         progress: &dyn Progress,
         cancel: &CancelToken,
     ) -> Result<ConversionOutcome, ConversionError> {
-        let first = page_option(request, "firstPage");
-        let last = page_option(request, "lastPage");
-        let repeated = repeated_text_option(request);
-        let mode = Mode::from_option(request);
-        let images_mode = ImagesMode::from_option(request);
+        let options = PdfReadOptions::from_request(request);
         let total = request.inputs.len().max(1) as f32;
         let mut outcome = ConversionOutcome::default();
         let mut report = ConversionReport::default();
@@ -226,79 +72,10 @@ impl Tool for PdfToMd {
             let done = |fraction: f32| progress.report((i as f32 + fraction) / total);
             cancel.check()?;
             let input = Path::new(input);
-            check_extension(input, &Self::EXTENSIONS)?;
+            check_extension(input, &PDF_EXTENSIONS)?;
 
-            // Reading is half of the work; it reports and can be cancelled between pages.
-            let pages = extract_pages_with(&self.pdfium, PdfSource::Path(input), first, last, &|read, of| {
-                done(0.5 * read as f32 / of.max(1) as f32);
-                !cancel.is_cancelled()
-            })?;
-            done(0.5);
-            cancel.check()?;
-
-            let pages: Vec<PageLines> = pages.into_iter().map(group_lines).collect();
-
-            let mut media = ExtractedMedia::default();
-            if images_mode != ImagesMode::None {
-                media = extract_media(&self.pdfium, PdfSource::Path(input), first, last, &|_, _| {
-                    !cancel.is_cancelled()
-                })?;
-                if images_mode != ImagesMode::All {
-                    let dropped = filter_images(&mut media.pages);
-                    if dropped > 0 {
-                        report.warnings.push(warning("imagesSkipped", dropped.to_string(), None));
-                    }
-                }
-                if media.failed > 0 {
-                    report.warnings.push(warning("imagesFailed", media.failed.to_string(), None));
-                }
-            }
-            let has_images = media.pages.iter().any(|p| !p.images.is_empty());
-            if !has_images && pages.iter().all(|page| page.lines.is_empty()) {
-                return Err(ConversionError::NoExtractableText);
-            }
-            let notes = match mode {
-                Mode::Notes => true,
-                Mode::Slides => false,
-                Mode::Auto => {
-                    let notes = looks_like_notes(&pages);
-                    report.warnings.push(ConversionWarning {
-                        code: if notes { "modeChosenNotes" } else { "modeChosenSlides" }.to_string(),
-                        detail: String::new(),
-                        page: None,
-                    });
-                    notes
-                }
-            };
-            let (mut document, mut warnings) = if notes {
-                notes_to_document(&pages, NoteOptions { repeated })
-            } else {
-                slides_to_document(&pages, SlideOptions { repeated })
-            };
-
-            // A slide with a diagram is drawn with shapes, not images: it gets a picture.
-            let mut renders = Vec::new();
-            if !notes && matches!(images_mode, ImagesMode::Auto | ImagesMode::All) {
-                let graphic: Vec<u32> =
-                    media.pages.iter().filter(|p| p.graphics >= GRAPHIC_PAGE_SHAPES).map(|p| p.number).collect();
-                if !graphic.is_empty() {
-                    renders = render_pages(&self.pdfium, PdfSource::Path(input), &graphic, RENDER_WIDTH_PX)?;
-                    for (number, _) in &renders {
-                        report.warnings.push(warning("pageRendered", String::new(), Some(*number)));
-                    }
-                }
-            }
-            // a page with pictures is not empty
-            warnings.retain(|w| {
-                w.code != "emptySlide"
-                    || !w.page.is_some_and(|n| {
-                        renders.iter().any(|(r, _)| *r == n)
-                            || media.pages.iter().any(|p| p.number == n && !p.images.is_empty())
-                    })
-            });
-            add_media(&mut document, &media.pages, &renders);
+            let (document, warnings) = read_pdf(&self.pdfium, input, options, &done, cancel)?;
             report.warnings.extend(warnings);
-            done(0.8);
             cancel.check()?;
 
             // Claim `<name>.md` only if `<name>_images` is free too (a leftover folder from
@@ -355,7 +132,7 @@ impl Tool for PdfToMd {
 mod tests {
     use super::*;
     use crate::test_util::{TempDir, pdfium};
-    use outmark_core::{NoProgress, OptionValue};
+    use outmark_core::{NoProgress, OptionKind, OptionValue};
     use std::collections::BTreeMap;
     use std::path::PathBuf;
 
@@ -696,13 +473,5 @@ mod tests {
         let req = request(&fixture("table.pdf"), &missing, &[]);
         assert!(matches!(run(&tool, &req), Err(ConversionError::Io { .. })));
         assert!(!missing.exists());
-    }
-
-    #[test]
-    fn page_options_are_rounded_and_never_negative() {
-        let req = request(Path::new("a.pdf"), Path::new("."), &[("firstPage", OptionValue::Number(-3.0)), ("lastPage", OptionValue::Number(2.6))]);
-        assert_eq!(page_option(&req, "firstPage"), 0);
-        assert_eq!(page_option(&req, "lastPage"), 3);
-        assert_eq!(page_option(&req, "missing"), 0);
     }
 }

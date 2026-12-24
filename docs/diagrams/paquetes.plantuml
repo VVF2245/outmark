@@ -28,6 +28,7 @@ package "crates/tools (outmark-tools)" as TOOLS {
   package "registry" as tools_registry {}
   package "md_to_pdf" as tools_md_to_pdf {}
   package "pdf_to_md" as tools_pdf_to_md {}
+  package "pdf_document" as tools_pdf_document {}
   package "paths" as tools_paths {}
   package "config" as tools_config {}
   package "file_info" as tools_file_info {}
@@ -66,7 +67,9 @@ tools_pdf_to_md ..> tools_config
 tools_file_info ..> tools_config
 tools_md_to_pdf ..> eng_markdown
 tools_md_to_pdf ..> eng_pdf
+tools_pdf_to_md ..> tools_pdf_document
 tools_pdf_to_md ..> eng_pdf_reader
+tools_pdf_document ..> eng_pdf_reader
 tools_pdf_to_md ..> eng_markdown_writer
 tools_config ..> eng_pdf_reader
 tools_file_info ..> eng_pdf_reader
