@@ -1,7 +1,7 @@
 @startuml componentes
 ' Diagrama de componentes — generado a partir de: src-tauri/src/lib.rs, jobs.rs, launch/mod.rs,
 ' shell_menu.rs, settings.rs, reveal.rs, src-tauri/Cargo.toml, tauri.conf.json, capabilities/default.json,
-' crates/tools/src/{registry,file_info}.rs, crates/engines/src/{markdown,markdown_writer,pdf,pdf_reader},
+' crates/tools/src/{registry,file_info}.rs, crates/engines/src/{markdown,markdown_writer,docx_writer,pdf,pdf_reader},
 ' src/shared/ipc/index.ts, src/shared/store.ts
 ' Revísalo: puede contener decisiones de modelado discutibles.
 skinparam componentStyle rectangle
@@ -32,11 +32,13 @@ package "Proceso Rust: OutMark.exe (src-tauri)" {
     component "Registry" as REG
     component "MdToPdf" as MD2PDF
     component "PdfToMd" as PDF2MD
+    component "PdfToDocx" as PDF2DOCX
   }
 
   package "outmark-engines" {
     component "markdown\n(lector MD)" as E_MD
     component "markdown_writer\n(escritor MD)" as E_MDW
+    component "docx_writer\n(escritor Word)" as E_DOCXW
     component "pdf\n(escritor PDF)" as E_PDF
     component "pdf_reader\n(lector PDF)" as E_PDFR
   }
@@ -46,6 +48,7 @@ package "Proceso Rust: OutMark.exe (src-tauri)" {
 }
 
 component "pulldown-cmark" as PULLDOWN <<crate>>
+component "zip" as ZIP <<crate>>
 component "Typst embebido\n(typst, typst-pdf, typst-assets)" as TYPST <<crate>>
 component "PDFium\n(pdfium.dll / libpdfium.dylib)" as PDFIUM <<lib dinámica>>
 folder "Sistema de archivos\n(entradas y resultados)" as FS
@@ -82,19 +85,25 @@ P_SINGLE ..> LAUNCH : forwarded(argv, cwd)\n(procesos 2..n)
 
 REG --> MD2PDF
 REG --> PDF2MD
+REG --> PDF2DOCX
 MD2PDF -- I_TOOL
 PDF2MD -- I_TOOL
+PDF2DOCX -- I_TOOL
 MD2PDF --> E_MD
 MD2PDF --> E_PDF
 PDF2MD --> E_PDFR
 PDF2MD --> E_MDW
+PDF2DOCX --> E_PDFR
+PDF2DOCX --> E_DOCXW
 
 ' --- dependencias externas
 E_MD --> PULLDOWN
+E_DOCXW --> ZIP
 E_PDF --> TYPST
 E_PDFR --> PDFIUM : carga dinámica
 MD2PDF --> FS : lee .md, escribe .pdf
 PDF2MD --> FS : lee .pdf, escribe .md\n+ carpeta <nombre>_images
+PDF2DOCX --> FS : lee .pdf, escribe .docx
 E_MD --> FS : lee imágenes enlazadas
 SETTINGS --> OPTIONS : lee / escribe (archivo temporal + reemplazo)
 SHELLMENU --> REGISTRY : winreg

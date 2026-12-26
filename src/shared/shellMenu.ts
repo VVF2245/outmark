@@ -3,7 +3,7 @@
 import type { ShellMenuLabels, ShellMenuStatus } from "./ipc/index.ts";
 
 /** Tools that have a "Convert…" entry; each one has the key `menu.convert.<id>`. */
-const CONVERT_TOOLS = ["pdf_to_md", "md_to_pdf"] as const;
+const CONVERT_TOOLS = ["pdf_to_md", "pdf_to_docx", "md_to_pdf"] as const;
 
 /**
  * The menu texts for the tools in `toolIds`, translated with `translate`. A tool that is not in

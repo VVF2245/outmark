@@ -157,7 +157,7 @@ fn write_block(kind: &BlockKind, doc: &Document, out: &mut String) {
             }
             out.push_str("))\n\n");
         }
-        BlockKind::Image { asset, alt } => match doc.asset(asset) {
+        BlockKind::Image { asset, alt, .. } => match doc.asset(asset) {
             Some(a) => out.push_str(&format!(
                 "#align(center, image({}, width: 70%, alt: {}))\n\n",
                 quote(&format!("/{}", asset_path(a))),
@@ -256,7 +256,7 @@ mod tests {
 
     #[test]
     fn missing_asset_becomes_placeholder() {
-        let d = doc(vec![BlockKind::Image { asset: AssetId("zz".into()), alt: String::new() }]);
+        let d = doc(vec![BlockKind::Image { asset: AssetId("zz".into()), alt: String::new(), width_pt: None }]);
         assert!(to_typst(&d, &PdfOptions::default()).contains("missing image: zz"));
     }
 }

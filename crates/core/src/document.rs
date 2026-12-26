@@ -60,7 +60,13 @@ pub enum BlockKind {
         header: Vec<Vec<Inline>>,
         rows: Vec<Vec<Vec<Inline>>>,
     },
-    Image { asset: AssetId, alt: String },
+    Image {
+        asset: AssetId,
+        alt: String,
+        /// Width it was shown at in the source, in points, when the source says it. On a page
+        /// wider than A4 (a slide), it is reduced as if the page were A4.
+        width_pt: Option<f32>,
+    },
     Quote(Vec<Block>),
     ThematicBreak,
     /// Marks the end of a source page or slide.

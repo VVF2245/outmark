@@ -44,6 +44,7 @@ class Table {
 class TableCell <<conceptual>>
 class Image {
   alt : String
+  width_pt : Double [0..1]
 }
 class Quote
 class ThematicBreak

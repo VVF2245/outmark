@@ -76,6 +76,8 @@ const REPEAT_MIN_PAGES: usize = 3;
 const REPEAT_MIN_FRACTION: f32 = 0.3;
 /// A shape this close to the size of the page is its background, not a graphic.
 const BACKGROUND_FRACTION: f32 = 0.9;
+/// Width of an A4 page, in points.
+const A4_WIDTH: f32 = 595.3;
 /// A page with at least this many drawn shapes holds a diagram (slides mode renders it).
 pub const GRAPHIC_PAGE_SHAPES: usize = 6;
 /// Width of a rendered page, in pixels.
@@ -250,14 +252,16 @@ pub fn add_media(document: &mut Document, pages: &[PageMedia], renders: &[(u32, 
             .position(|b| b.page == Some(*number))
             .map_or_else(|| end_of_page(document, *number), |i| i + 1);
         let asset = new_asset(document, png);
-        let block = image_block(asset, *number, 0);
+        let block = image_block(asset, *number, 0, None);
         document.blocks.insert(at, block);
     }
     for page in pages {
+        // a slide is wider than a sheet: its images get the same share of the width in both
+        let scale = if page.width > A4_WIDTH { A4_WIDTH / page.width } else { 1.0 };
         for (k, image) in page.images.iter().enumerate() {
             let at = end_of_page(document, page.number);
             let asset = new_asset(document, &image.png);
-            document.blocks.insert(at, image_block(asset, page.number, k + 1));
+            document.blocks.insert(at, image_block(asset, page.number, k + 1, Some((image.right - image.left) * scale)));
         }
     }
 }
@@ -268,9 +272,9 @@ fn end_of_page(document: &Document, number: u32) -> usize {
     document.blocks.iter().rposition(|b| b.page.is_some_and(|p| p <= number)).map_or(0, |i| i + 1)
 }
 
-fn image_block(asset: AssetId, page: u32, k: usize) -> Block {
+fn image_block(asset: AssetId, page: u32, k: usize, width_pt: Option<f32>) -> Block {
     let alt = if k == 0 { format!("p{page}") } else { format!("p{page}-{k}") };
-    let mut block = Block::new(BlockKind::Image { asset, alt });
+    let mut block = Block::new(BlockKind::Image { asset, alt, width_pt });
     block.page = Some(page);
     block
 }
@@ -357,10 +361,25 @@ mod tests {
             .blocks
             .iter()
             .filter_map(|b| match &b.kind {
-                BlockKind::Image { asset, alt } if alt == "p3" => Some(asset.0.as_str()),
+                BlockKind::Image { asset, alt, .. } if alt == "p3" => Some(asset.0.as_str()),
                 _ => None,
             })
             .collect();
         assert_eq!(render_ids.len(), 1);
+    }
+
+    #[test]
+    fn an_image_keeps_its_share_of_a_page_wider_than_a4() {
+        let width = |page_width: f32| {
+            let mut document = Document::default();
+            let page = PageMedia { width: page_width, ..page(1, vec![image(b"a", 400, 300.0)]) };
+            add_media(&mut document, &[page], &[]);
+            match document.blocks[0].kind {
+                BlockKind::Image { width_pt, .. } => width_pt.unwrap(),
+                _ => panic!("not an image"),
+            }
+        };
+        assert_eq!(width(500.0), 300.0);
+        assert!((width(2.0 * A4_WIDTH) - 150.0).abs() < 0.01);
     }
 }

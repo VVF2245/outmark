@@ -1,7 +1,8 @@
 ﻿OutMark para Windows
 ====================
 
-OutMark convierte PDF a Markdown y Markdown a PDF en tu ordenador.
+OutMark convierte PDF a Markdown o a Word, y Markdown a PDF, en tu
+ordenador.
 No necesita internet ni una cuenta, y tus documentos no salen de tu equipo.
 
 Esta es la versión portátil: no se instala. Si prefieres instalarlo, con
@@ -40,8 +41,8 @@ IMPORTANTE
 CÓMO SE USA
 -----------
 
-1. En la pantalla de inicio, elige qué quieres hacer: "PDF → Markdown" o
-   "Markdown → PDF".
+1. En la pantalla de inicio, elige qué quieres hacer: "Markdown → PDF",
+   "PDF → Markdown" o "PDF → Word".
 2. Arrastra tus ficheros a la ventana o pulsa "Buscar ficheros…".
 3. Si quieres, cambia las opciones. Cada una explica para qué sirve.
 4. Pulsa "Convertir". El botón muestra cuántos ficheros vas a convertir,
@@ -72,6 +73,11 @@ SI ALGO NO VA BIEN
   así que la conversión es aproximada. Los avisos de cada fichero salen
   debajo de él, en la pantalla "Trabajos".
 
+- El Word no se ve igual que el PDF: es un documento para editar, con sus
+  títulos, listas, tablas e imágenes, no una copia exacta. No conserva las
+  columnas ni el tipo de letra. Se abre con Word, Google Docs o
+  LibreOffice.
+
 - La ventana sale en blanco o el programa no se abre: instala
   "Microsoft Edge WebView2 Runtime", gratis, desde la página de Microsoft:
   https://developer.microsoft.com/microsoft-edge/webview2/
@@ -85,7 +91,8 @@ La primera vez que abres OutMark pregunta si quieres añadir al menú del
 clic derecho un submenú "OutMark". Si dices que no, puedes añadirlo
 después en Configuración, en "Clic derecho".
 
-- En los PDF: "Abrir en OutMark" y "Convertir a Markdown".
+- En los PDF: "Abrir en OutMark", "Convertir a Markdown" y "Convertir a
+  Word". "Abrir" usa la herramienta "PDF → Markdown".
 - En los .md y .markdown: "Abrir en OutMark" y "Convertir a PDF".
 - En Windows 11 sale en "Mostrar más opciones".
 - "Convertir" no abre ninguna ventana: guarda el resultado junto al
@@ -102,7 +109,13 @@ después en Configuración, en "Clic derecho".
 Para quitarlo, entra en Configuración y pulsa "Quitar" en "Clic derecho".
 Hazlo ANTES de borrar la carpeta de OutMark: si no, las entradas se quedan
 en el menú sin funcionar. Si mueves la carpeta, abre OutMark una vez y
-corrige la ruta de las entradas.
+corrige la ruta de las entradas. Lo mismo con una versión nueva: al
+abrirla, añade al menú las entradas que falten.
+
+Si tienes dos copias de OutMark, el menú usa la última que abriste. Para
+volver a una versión anterior, quita antes el menú en la nueva y añádelo
+después en la anterior: esta no conoce las entradas más nuevas y se
+quedarían en el menú.
 
 
 PARA DESINSTALARLO

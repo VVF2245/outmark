@@ -1,7 +1,8 @@
 ﻿OutMark for Windows
 ===================
 
-OutMark converts PDF to Markdown and Markdown to PDF on your computer.
+OutMark converts PDF to Markdown or Word, and Markdown to PDF, on your
+computer.
 It needs no internet and no account, and your documents never leave your
 computer.
 
@@ -42,8 +43,8 @@ IMPORTANT
 HOW TO USE IT
 -------------
 
-1. On the home screen, choose what you want to do: "PDF → Markdown" or
-   "Markdown → PDF".
+1. On the home screen, choose what you want to do: "Markdown → PDF",
+   "PDF → Markdown" or "PDF → Word".
 2. Drag your files into the window or click "Browse files…".
 3. If you want, change the options. Each one explains what it is for.
 4. Click "Convert". The button shows how many files you are about to
@@ -74,6 +75,11 @@ IF SOMETHING GOES WRONG
   the conversion is approximate. The warnings of each file are shown
   below it, on the "Jobs" screen.
 
+- The Word file does not look like the PDF: it is a document to edit, with
+  its headings, lists, tables and images, not an exact copy. It does not
+  keep the columns or the fonts. It opens with Word, Google Docs or
+  LibreOffice.
+
 - The window is blank or the program does not open: install
   "Microsoft Edge WebView2 Runtime", free, from the Microsoft page:
   https://developer.microsoft.com/microsoft-edge/webview2/
@@ -87,7 +93,8 @@ The first time you open OutMark, it asks whether you want to add an
 "OutMark" submenu to the right-click menu. If you say no, you can add it
 later in Settings, under "Right-click menu".
 
-- On PDF files: "Open in OutMark" and "Convert to Markdown".
+- On PDF files: "Open in OutMark", "Convert to Markdown" and "Convert to
+  Word". "Open" uses the "PDF → Markdown" tool.
 - On .md and .markdown files: "Open in OutMark" and "Convert to PDF".
 - In Windows 11 it is under "Show more options".
 - "Convert" opens no window: it saves the result next to the original and
@@ -103,7 +110,13 @@ later in Settings, under "Right-click menu".
 To remove it, go to Settings and click "Remove" under "Right-click menu".
 Do it BEFORE you delete the OutMark folder: otherwise the entries stay in
 the menu and do not work. If you move the folder, open OutMark once and
-it fixes the path of the entries.
+it fixes the path of the entries. The same goes for a new version: when
+you open it, it adds the entries that are missing from the menu.
+
+If you have two copies of OutMark, the menu uses the one you opened last.
+To go back to an older version, first remove the menu in the new one and
+then add it in the old one: the old one does not know the newer entries,
+and they would stay in the menu.
 
 
 HOW TO UNINSTALL IT

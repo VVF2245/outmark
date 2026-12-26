@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use outmark_core::{Tool, ToolDescriptor};
 
-use crate::{MdToPdf, PdfToMd, ToolsConfig};
+use crate::{MdToPdf, PdfToDocx, PdfToMd, ToolsConfig};
 
 #[derive(Clone)]
 pub struct Registry {
@@ -12,9 +12,16 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// All tools of the application. Adding a tool means adding a line here.
+    /// All tools of the application. Adding a tool means adding a line here. The order is the one
+    /// of the home screen, and the first tool of an extension is the one "Open in OutMark" opens.
     pub fn new(config: &ToolsConfig) -> Self {
-        Self { tools: vec![Arc::new(MdToPdf), Arc::new(PdfToMd::new(config))] }
+        Self {
+            tools: vec![
+                Arc::new(MdToPdf),
+                Arc::new(PdfToMd::new(config)),
+                Arc::new(PdfToDocx::new(config)),
+            ],
+        }
     }
 
     /// A registry with the given tools (used by tests of higher layers).
@@ -43,12 +50,11 @@ mod tests {
     use outmark_core::OptionKind;
 
     #[test]
-    fn lists_and_finds_both_tools() {
+    fn lists_and_finds_every_tool() {
         let registry = Registry::default();
         let ids: Vec<String> = registry.descriptors().into_iter().map(|d| d.id).collect();
-        assert_eq!(ids, vec!["md_to_pdf".to_string(), "pdf_to_md".to_string()]);
-        assert!(registry.get("pdf_to_md").is_some());
-        assert!(registry.get("md_to_pdf").is_some());
+        assert_eq!(ids, ["md_to_pdf", "pdf_to_md", "pdf_to_docx"]);
+        assert!(ids.iter().all(|id| registry.get(id).is_some()));
         assert!(registry.get("nope").is_none());
     }
 

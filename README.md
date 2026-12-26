@@ -46,6 +46,12 @@ Version 0.1.0 is in Spanish. Later versions are in Spanish and English: they sta
 
 OutMark detects whether a PDF is a document or a slide deck, and you can always choose yourself. By default, text that repeats on many pages, such as headers, footers, page numbers or a stamp, is kept only the first time, and the report says how many lines were removed. You can choose to remove it only from the margins, or to keep everything. You can also convert only a range of pages.
 
+### PDF → Word
+
+In versions after 0.3.0. The same reading of the PDF, with the same options, as a single `.docx` to edit in Word, Google Docs or LibreOffice. Headings use Word's own styles, so the navigation pane and the automatic table of contents work, and lists, tables, bold and italic can be edited as usual. The images go inside the file.
+
+It is a document to edit, not a visual copy: it does not keep the fonts, the columns or the exact position of things.
+
 ### Markdown → PDF
 
 Choose the paper size, margins and font size, and get a PDF with the same typography on every computer. It supports headings, emphasis, nested and task lists, code blocks, tables, quotes, links and local images.
@@ -63,14 +69,15 @@ Choose the paper size, margins and font size, and get a PDF with the same typogr
 
 OutMark can add an "OutMark" submenu to the right-click menu of your files. The first time you open the app, it asks whether you want them; you can add or remove them later in Settings, under "Right-click menu".
 
-- **PDF files:** "Open in OutMark" and "Convert to Markdown".
+- **PDF files:** "Open in OutMark", "Convert to Markdown" and, in versions after 0.3.0, "Convert to Word".
 - **Markdown files (`.md`, `.markdown`):** "Open in OutMark" and "Convert to PDF".
 - **Convert** opens no window. The results are saved next to the original files, and a notification tells you when it is done. If a file has warnings or errors, OutMark opens on the Jobs screen with that batch.
 - **Open** shows the tool with the files in its list and your saved options. You click Convert, and the results are saved next to the original files; "Save in the folder" sends one to your output folder instead. If OutMark is already open, it uses the same window.
 - **Several files:** select them all and use the entry once. They go together as a single batch. Files of the wrong type are skipped, and you are told. Explorer may hide the submenu when more than 15 files are selected.
 - **Windows 11:** the submenu is in "Show more options".
-- **Installed version:** uninstalling OutMark removes the entries too. Installing a new version over the old one keeps them.
+- **Installed version:** uninstalling OutMark removes the entries too. Installing a new version over the old one keeps them and adds the new ones.
 - **Portable zip: remove them before you delete the OutMark folder.** Otherwise the entries stay in the menu, broken. Remove them in Settings. If you move the folder, open OutMark once and it fixes the path of the entries.
+- **More than one copy:** the menu runs the copy you opened last. To go back to an older version, remove the menu first in the new one and add it again in the old one: the old one does not know the newer entries, and they would stay behind.
 
 ### Yours to set up
 
@@ -88,7 +95,7 @@ Reading structure from a PDF is heuristic, so OutMark tells you what it could no
 - **Tables:** merged cells, cells with several lines in the body of a table and tables that cross a page are not understood. A header whose cells take several lines is joined, and the report says so to let you check it. Tables on slides stay as text, with a warning.
 - **Tables of contents:** only those with dot leaders are recognised, in documents (not in slides). A page footer that is kept splits the list in two.
 - **Images:** they are placed after the text of their page, not at their exact position. Some figures embedded by LaTeX are not found.
-- **Columns:** Markdown has no columns, so multi-column text becomes a single column in reading order. This is checked with LaTeX and official gazette PDFs, not with Word or InDesign files.
+- **Columns:** the result has no columns, so multi-column text becomes a single column in reading order. This is checked with LaTeX and official gazette PDFs, not with Word or InDesign files.
 - **Unsigned builds:** Windows and macOS show a security warning the first time you open the app.
 
 ## How it works
@@ -99,6 +106,7 @@ flowchart LR
     MD[Markdown] -->|pulldown-cmark| IR
     IR -->|Markdown writer| OUTMD[.md and images]
     IR -->|Typst| OUTPDF[.pdf]
+    IR -->|Word writer| OUTDOCX[.docx]
 ```
 
 Every format is read into, or written from, one neutral document model, so a new format needs one reader and one writer instead of a converter for every pair. A new tool is a module registered in the engine, and the interface draws itself from the tool's description.
@@ -107,8 +115,8 @@ Built with [Tauri 2](https://tauri.app/), [Rust](https://www.rust-lang.org/), [R
 
 ```text
 crates/core      domain: document model, Tool contract, errors, jobs (depends on nothing)
-crates/engines   adapters: Markdown reader and writer, PDF reader (PDFium), PDF writer (Typst)
-crates/tools     use cases (md_to_pdf, pdf_to_md) and the tool registry
+crates/engines   adapters: Markdown reader and writer, PDF reader (PDFium), PDF writer (Typst), Word writer
+crates/tools     use cases (md_to_pdf, pdf_to_md, pdf_to_docx) and the tool registry
 src-tauri        desktop shell: Tauri commands, job queue, wiring
 src              React interface, drawn from the tool descriptors (Spanish and English)
 public           theme.js: applies the saved theme before the window is painted

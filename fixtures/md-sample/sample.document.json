@@ -391,7 +391,8 @@
       "kind": {
         "Image": {
           "alt": "Un cuadrado",
-          "asset": "img-1"
+          "asset": "img-1",
+          "width_pt": null
         }
       },
       "page": null

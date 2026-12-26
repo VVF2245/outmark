@@ -17,6 +17,7 @@ package "crates/core (outmark-core)" as CORE {
 package "crates/engines (outmark-engines)" as ENG {
   package "markdown" as eng_markdown {}
   package "markdown_writer" as eng_markdown_writer {}
+  package "docx_writer" as eng_docx_writer {}
   package "pdf" as eng_pdf {
     package "markup" as eng_pdf_markup {}
     package "world" as eng_pdf_world {}
@@ -28,6 +29,7 @@ package "crates/tools (outmark-tools)" as TOOLS {
   package "registry" as tools_registry {}
   package "md_to_pdf" as tools_md_to_pdf {}
   package "pdf_to_md" as tools_pdf_to_md {}
+  package "pdf_to_docx" as tools_pdf_to_docx {}
   package "pdf_document" as tools_pdf_document {}
   package "paths" as tools_paths {}
   package "config" as tools_config {}
@@ -60,6 +62,7 @@ ENG ..> CORE
 ' --- dentro de tools, y tools -> engines (por módulo)
 tools_registry ..> tools_md_to_pdf
 tools_registry ..> tools_pdf_to_md
+tools_registry ..> tools_pdf_to_docx
 tools_registry ..> tools_config
 tools_md_to_pdf ..> tools_paths
 tools_pdf_to_md ..> tools_paths
@@ -71,6 +74,11 @@ tools_pdf_to_md ..> tools_pdf_document
 tools_pdf_to_md ..> eng_pdf_reader
 tools_pdf_document ..> eng_pdf_reader
 tools_pdf_to_md ..> eng_markdown_writer
+tools_pdf_to_docx ..> tools_paths
+tools_pdf_to_docx ..> tools_config
+tools_pdf_to_docx ..> tools_pdf_document
+tools_pdf_to_docx ..> eng_pdf_reader
+tools_pdf_to_docx ..> eng_docx_writer
 tools_config ..> eng_pdf_reader
 tools_file_info ..> eng_pdf_reader
 TOOLS ..> CORE
