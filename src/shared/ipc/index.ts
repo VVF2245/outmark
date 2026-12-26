@@ -145,7 +145,8 @@ export const shellMenuStatus = () => invoke<ShellMenuStatus>("shell_menu_status"
 export const shellMenuAdd = (labels: ShellMenuLabels) =>
   invoke<ShellMenuStatus>("shell_menu_add", { labels });
 
-/** Changes only the texts of the entries that exist; what they run stays. */
+/** Changes the texts of the entries that exist (what they run stays) and adds the entries of
+ * tools that are new in this version. Without a menu it does nothing. */
 export const shellMenuRelabel = (labels: ShellMenuLabels) =>
   invoke<ShellMenuStatus>("shell_menu_relabel", { labels });
 

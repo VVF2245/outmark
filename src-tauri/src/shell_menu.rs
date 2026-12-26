@@ -4,9 +4,10 @@
 //! `HKCU\Software\Classes\SystemFileAssociations\.<ext>\shell\OutMark`, which opens a submenu:
 //! "Open in OutMark" first, then one "Convert…" for each tool that takes that extension. No
 //! admin rights are needed and a file type's own default program is not touched. What goes into the
-//! registry is decided by the pure functions below (tested); the code that really reads or writes
-//! the registry is small, `cfg(windows)` and never called from tests.
+//! registry is decided by the functions below, tested with a registry in memory ([`Keys`]); the
+//! code that really reads or writes it ([`Hkcu`]) is small and never called from tests.
 
+use std::io;
 use std::path::PathBuf;
 
 use outmark_core::{ConversionError, ToolDescriptor};
@@ -247,6 +248,17 @@ fn plan_add(
     Ok(Plan { parents, entries: planned, icon: icon_value(exe), aumid_key })
 }
 
+/// The part of `plan` that is not in the registry yet: what a new version brings (a new tool, or
+/// one for a new extension) to a menu that was added by an older one.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn missing(plan: &Plan, exists: impl Fn(&str) -> bool) -> Plan {
+    Plan {
+        parents: plan.parents.iter().filter(|key| !exists(key)).cloned().collect(),
+        entries: plan.entries.iter().filter(|entry| !exists(&entry.key)).cloned().collect(),
+        ..plan.clone()
+    }
+}
+
 /// Every key that removing the menu deletes: each submenu with what is inside, and the
 /// notification name. Each one is OutMark's own key below `shell` (or the app's own id), never
 /// a parent such as `shell` or `.pdf`.
@@ -272,140 +284,163 @@ fn runs_here(stored: Option<&str>, expected: &str) -> bool {
     stored.is_some() && !needs_repair(stored, expected)
 }
 
+/// The keys below `HKCU`, by path. The tests use one in memory.
+trait Keys {
+    fn exists(&self, key: &str) -> bool;
+    /// A text value, or `None` when the key or the value is missing. `""` is the default value.
+    fn get(&self, key: &str, name: &str) -> Option<String>;
+    /// Writes a text value, creating the key if needed.
+    fn set(&self, key: &str, name: &str, value: &str) -> io::Result<()>;
+    /// Deletes a key with everything inside; one that is already gone is fine.
+    fn delete(&self, key: &str) -> io::Result<()>;
+}
+
+/// The real registry.
+struct Hkcu;
+
 #[cfg(windows)]
-mod registry {
-    use std::io;
-
-    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_WRITE};
-    use winreg::RegKey;
-
-    use super::*;
-
-    fn hkcu() -> RegKey {
-        RegKey::predef(HKEY_CURRENT_USER)
+impl Keys for Hkcu {
+    fn exists(&self, key: &str) -> bool {
+        hkcu().open_subkey(key).is_ok()
     }
+
+    fn get(&self, key: &str, name: &str) -> Option<String> {
+        hkcu().open_subkey(key).and_then(|key| key.get_value(name)).ok()
+    }
+
+    fn set(&self, key: &str, name: &str, value: &str) -> io::Result<()> {
+        let (key, _) = hkcu().create_subkey(key)?;
+        key.set_value(name, &value)
+    }
+
+    fn delete(&self, key: &str) -> io::Result<()> {
+        match hkcu().delete_subkey_all(key) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+}
+
+#[cfg(windows)]
+fn hkcu() -> winreg::RegKey {
+    winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+}
+
+#[cfg(not(windows))]
+impl Keys for Hkcu {
+    fn exists(&self, _key: &str) -> bool {
+        false
+    }
+
+    fn get(&self, _key: &str, _name: &str) -> Option<String> {
+        None
+    }
+
+    fn set(&self, _key: &str, _name: &str, _value: &str) -> io::Result<()> {
+        Err(io::Error::other("not available"))
+    }
+
+    fn delete(&self, _key: &str) -> io::Result<()> {
+        Err(io::Error::other("not available"))
+    }
+}
+
+/// What is done to the menu in the registry.
+mod registry {
+    use super::*;
 
     /// Writes the planned submenus and the notification name; a submenu that was there is
     /// replaced whole. On an error the submenus are deleted again, so a half-written one is
     /// neither shown nor counted as installed, and the first error is returned.
-    pub fn add(plan: &Plan) -> io::Result<()> {
-        remove(&plan.parents)?;
-        write(plan).inspect_err(|_| {
-            let _ = remove(&plan.parents);
+    pub fn add(keys: &impl Keys, plan: &Plan) -> io::Result<()> {
+        remove(keys, &plan.parents)?;
+        write(keys, plan).inspect_err(|_| {
+            let _ = remove(keys, &plan.parents);
         })
     }
 
-    fn write(plan: &Plan) -> io::Result<()> {
-        let hkcu = hkcu();
+    fn write(keys: &impl Keys, plan: &Plan) -> io::Result<()> {
         for parent in &plan.parents {
-            let (key, _) = hkcu.create_subkey(parent)?;
-            key.set_value("MUIVerb", &DISPLAY_NAME)?;
-            key.set_value("Icon", &plan.icon)?;
-            key.set_value("MultiSelectModel", &"Player")?;
+            keys.set(parent, "MUIVerb", DISPLAY_NAME)?;
+            keys.set(parent, "Icon", &plan.icon)?;
+            keys.set(parent, "MultiSelectModel", "Player")?;
             // empty: the entries are the keys below `shell`
-            key.set_value("SubCommands", &"")?;
+            keys.set(parent, "SubCommands", "")?;
         }
         for p in &plan.entries {
-            let (key, _) = hkcu.create_subkey(&p.key)?;
-            key.set_value("MUIVerb", &p.label)?;
-            key.set_value("Icon", &plan.icon)?;
-            key.set_value("MultiSelectModel", &"Player")?;
-            let (command, _) = key.create_subkey("command")?;
-            command.set_value("", &p.command)?;
+            keys.set(&p.key, "MUIVerb", &p.label)?;
+            keys.set(&p.key, "Icon", &plan.icon)?;
+            keys.set(&p.key, "MultiSelectModel", "Player")?;
+            keys.set(&command_key(&p.key), "", &p.command)?;
         }
-        let (aumid, _) = hkcu.create_subkey(&plan.aumid_key)?;
-        aumid.set_value("DisplayName", &DISPLAY_NAME)
+        keys.set(&plan.aumid_key, "DisplayName", DISPLAY_NAME)
     }
 
-    /// Writes the menu texts of the entries that already exist. Nothing is created, and the
-    /// command and the icon stay: opening another copy of OutMark must not take the menu over.
-    pub fn relabel(planned: &[Planned]) -> io::Result<()> {
-        let hkcu = hkcu();
-        for p in planned {
-            let Ok(key) = hkcu.open_subkey_with_flags(&p.key, KEY_READ | KEY_WRITE) else {
-                continue;
-            };
-            key.set_value("MUIVerb", &p.label)?;
+    fn command_key(entry: &str) -> String {
+        format!(r"{entry}\command")
+    }
+
+    /// What the window does at every start and when its language changes: puts the entries that
+    /// exist in that language and adds the ones this version brings. No menu is created where
+    /// there was none.
+    ///
+    /// The menu belongs to the copy of OutMark opened last: in a release build, [`repair`] ran
+    /// before this and pointed the entries at `exe`. A development build skips the repair, so
+    /// the entries run another program and it adds nothing.
+    pub fn refresh(keys: &impl Keys, tools: &[ToolDescriptor], exe: &str, plan: &Plan) -> io::Result<()> {
+        for p in plan.entries.iter().filter(|p| keys.exists(&p.key)) {
+            keys.set(&p.key, "MUIVerb", &p.label)?;
         }
-        Ok(())
+        if runs(keys, tools, exe) { add_missing(keys, plan) } else { Ok(()) }
+    }
+
+    /// Writes only the submenus and entries that are missing. On an error the new ones are deleted
+    /// again and the first error is returned; those that were there are not touched.
+    fn add_missing(keys: &impl Keys, plan: &Plan) -> io::Result<()> {
+        let new = missing(plan, |key| keys.exists(key));
+        if new.entries.is_empty() {
+            return Ok(());
+        }
+        write(keys, &new).inspect_err(|_| {
+            let entries = new.entries.iter().map(|entry| entry.key.clone());
+            let _ = remove(keys, &entries.chain(new.parents.iter().cloned()).collect::<Vec<_>>());
+        })
     }
 
     /// Deletes the given keys; one that is already gone is fine.
-    pub fn remove(keys: &[String]) -> io::Result<()> {
-        let hkcu = hkcu();
-        for key in keys {
-            match hkcu.delete_subkey_all(key) {
-                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-                _ => {}
-            }
-        }
-        Ok(())
+    pub fn remove(keys: &impl Keys, list: &[String]) -> io::Result<()> {
+        list.iter().try_for_each(|key| keys.delete(key))
     }
 
-    pub fn installed(tools: &[ToolDescriptor]) -> bool {
-        let hkcu = hkcu();
-        extensions(tools).iter().any(|(ext, _)| hkcu.open_subkey(submenu_key(ext)).is_ok())
+    pub fn installed(keys: &impl Keys, tools: &[ToolDescriptor]) -> bool {
+        extensions(tools).iter().any(|(ext, _)| keys.exists(&submenu_key(ext)))
     }
 
     /// Whether some entry runs `exe`, and not another copy of OutMark.
-    pub fn runs(tools: &[ToolDescriptor], exe: &str) -> bool {
-        let hkcu = hkcu();
-        entries(tools, exe).iter().any(|entry| {
-            let stored = hkcu
-                .open_subkey(format!(r"{}\command", entry.key))
-                .and_then(|command| command.get_value::<String, _>(""))
-                .ok();
-            runs_here(stored.as_deref(), &entry.command)
-        })
+    pub fn runs(keys: &impl Keys, tools: &[ToolDescriptor], exe: &str) -> bool {
+        entries(tools, exe)
+            .iter()
+            .any(|entry| runs_here(keys.get(&command_key(&entry.key), "").as_deref(), &entry.command))
     }
 
     /// Points the existing entries at `exe` when they point elsewhere. Keeps `MUIVerb`; entries
     /// that do not exist are not created (the user removed the menu or never added it).
-    #[cfg_attr(debug_assertions, allow(dead_code))]
-    pub fn repair(tools: &[ToolDescriptor], exe: &str) -> io::Result<()> {
-        let hkcu = hkcu();
+    #[cfg_attr(any(debug_assertions, not(windows)), allow(dead_code))]
+    pub fn repair(keys: &impl Keys, tools: &[ToolDescriptor], exe: &str) -> io::Result<()> {
         for (ext, _) in extensions(tools) {
-            if let Ok(parent) = hkcu.open_subkey_with_flags(submenu_key(ext), KEY_READ | KEY_WRITE) {
-                parent.set_value("Icon", &icon_value(exe))?;
+            let parent = submenu_key(ext);
+            if keys.exists(&parent) {
+                keys.set(&parent, "Icon", &icon_value(exe))?;
             }
         }
         for entry in entries(tools, exe) {
-            let Ok(key) = hkcu.open_subkey_with_flags(&entry.key, KEY_READ | KEY_WRITE) else {
-                continue;
-            };
-            let (command, _) = key.create_subkey("command")?;
-            let stored = command.get_value::<String, _>("").ok();
-            if needs_repair(stored.as_deref(), &entry.command) {
-                command.set_value("", &entry.command)?;
-                key.set_value("Icon", &icon_value(exe))?;
+            let command = command_key(&entry.key);
+            if keys.exists(&entry.key) && needs_repair(keys.get(&command, "").as_deref(), &entry.command) {
+                keys.set(&command, "", &entry.command)?;
+                keys.set(&entry.key, "Icon", &icon_value(exe))?;
             }
         }
         Ok(())
-    }
-}
-
-#[cfg(not(windows))]
-mod registry {
-    use super::*;
-
-    pub fn add(_plan: &Plan) -> std::io::Result<()> {
-        Err(std::io::Error::other("not available"))
-    }
-
-    pub fn relabel(_planned: &[Planned]) -> std::io::Result<()> {
-        Err(std::io::Error::other("not available"))
-    }
-
-    pub fn remove(_keys: &[String]) -> std::io::Result<()> {
-        Err(std::io::Error::other("not available"))
-    }
-
-    pub fn installed(_tools: &[ToolDescriptor]) -> bool {
-        false
-    }
-
-    pub fn runs(_tools: &[ToolDescriptor], _exe: &str) -> bool {
-        false
     }
 }
 
@@ -424,7 +459,7 @@ fn status(jobs: &JobManager, settings: &SettingsStore) -> ShellMenuStatus {
     let flag = |key: &str| data.get(key).and_then(|v| v.as_bool()).unwrap_or(false);
     ShellMenuStatus {
         available: cfg!(windows),
-        installed: registry::installed(&jobs.tools()),
+        installed: registry::installed(&Hkcu, &jobs.tools()),
         asked: flag(ASKED_KEY),
         restore: flag(RESTORE_KEY),
     }
@@ -471,11 +506,11 @@ fn config_dir(identifier: &str) -> Option<PathBuf> {
 pub fn uninstall_cleanup(identifier: &str) -> Result<(), ConversionError> {
     let tools = Registry::new(&ToolsConfig::default()).descriptors();
     let keys = keys_to_remove(&tools, identifier)?;
-    if !registry::runs(&tools, &current_exe()?) {
+    if !registry::runs(&Hkcu, &tools, &current_exe()?) {
         return Ok(());
     }
     let dir = config_dir(identifier).ok_or_else(|| internal("no settings folder"))?;
-    cleanup(|| registry::remove(&keys), &SettingsStore::in_dir(&dir)).map_err(internal)
+    cleanup(|| registry::remove(&Hkcu, &keys), &SettingsStore::in_dir(&dir)).map_err(internal)
 }
 
 #[tauri::command]
@@ -500,7 +535,7 @@ pub fn shell_menu_add(
     }
     let exe = current_exe()?;
     let plan = plan_add(&jobs.tools(), &exe, &app.config().identifier, &labels)?;
-    registry::add(&plan).map_err(internal)?;
+    registry::add(&Hkcu, &plan).map_err(internal)?;
     // answered, and nothing left to put back
     settings
         .update(|data| {
@@ -511,7 +546,8 @@ pub fn shell_menu_add(
     Ok(status(&jobs, &settings))
 }
 
-/// Puts the existing entries in the language of the window, without changing what they run.
+/// Puts the existing entries in the language of the window and adds the ones this version brings
+/// (see [`registry::refresh`]). The window calls it at every start when there is a menu.
 #[tauri::command]
 pub fn shell_menu_relabel(
     app: AppHandle,
@@ -522,9 +558,9 @@ pub fn shell_menu_relabel(
     if !cfg!(windows) {
         return Err(internal("not available"));
     }
-    // the planned commands are not written here, so no exe path is needed
-    let plan = plan_add(&jobs.tools(), "", &app.config().identifier, &labels)?;
-    registry::relabel(&plan.entries).map_err(internal)?;
+    let (tools, exe) = (jobs.tools(), current_exe()?);
+    let plan = plan_add(&tools, &exe, &app.config().identifier, &labels)?;
+    registry::refresh(&Hkcu, &tools, &exe, &plan).map_err(internal)?;
     Ok(status(&jobs, &settings))
 }
 
@@ -535,7 +571,7 @@ pub fn shell_menu_remove(
     settings: State<'_, SettingsStore>,
 ) -> Result<ShellMenuStatus, ConversionError> {
     let keys = keys_to_remove(&jobs.tools(), &app.config().identifier)?;
-    registry::remove(&keys).map_err(internal)?;
+    registry::remove(&Hkcu, &keys).map_err(internal)?;
     forget_restore(&settings)?;
     Ok(status(&jobs, &settings))
 }
@@ -546,7 +582,8 @@ pub fn shell_menu_set_asked(settings: State<'_, SettingsStore>) -> Result<(), Co
 }
 
 /// Called once from `setup`: when the app was moved or reinstalled, the entries still point to
-/// the old exe, so they are pointed at this one. Release builds on Windows only: a dev build
+/// the old exe, so they are pointed at this one. With two copies, the menu is of the one opened
+/// last. Release builds on Windows only: a dev build
 /// must not take the entries away from the installed app. Failures are only logged; a broken
 /// menu must never stop the app from starting.
 pub fn repair_at_startup(app: &AppHandle) {
@@ -554,7 +591,7 @@ pub fn repair_at_startup(app: &AppHandle) {
     {
         use tauri::Manager;
         let result = current_exe()
-            .and_then(|exe| registry::repair(&app.state::<JobManager>().tools(), &exe).map_err(internal));
+            .and_then(|exe| registry::repair(&Hkcu, &app.state::<JobManager>().tools(), &exe).map_err(internal));
         if let Err(e) = result {
             eprintln!("could not repair the right-click menu: {e}");
         }
@@ -566,6 +603,7 @@ pub fn repair_at_startup(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::RefCell;
     use std::collections::BTreeMap;
 
     const EXE: &str = r"C:\Apps\OutMark\OutMark.exe";
@@ -659,6 +697,166 @@ mod tests {
         let plan = plan_add(&tools(), EXE, "io.example.outmark", &l).unwrap();
         assert_eq!(plan.parents, [PDF]);
         assert_eq!(plan.entries.len(), 2);
+    }
+
+    #[test]
+    fn a_menu_from_an_older_version_only_misses_what_is_new() {
+        let old = plan_add(&tools(), EXE, "io.example.outmark", &labels()).unwrap();
+        let exists = |key: &str| {
+            old.parents.iter().any(|p| p == key) || old.entries.iter().any(|entry| entry.key == key)
+        };
+        // the same version: nothing to write
+        let same = missing(&old, exists);
+        assert!(same.parents.is_empty() && same.entries.is_empty());
+
+        // a new tool for PDF, and one for an extension the menu did not have
+        let mut new_tools = tools();
+        new_tools.extend([tool("pdf_to_docx", &["pdf"]), tool("docx_to_pdf", &["docx"])]);
+        let mut l = labels();
+        l.convert.insert("pdf_to_docx".into(), "Convert to Word".into());
+        l.convert.insert("docx_to_pdf".into(), "Convert to PDF".into());
+        let plan = plan_add(&new_tools, EXE, "io.example.outmark", &l).unwrap();
+        let new = missing(&plan, exists);
+        const DOCX: &str = r"Software\Classes\SystemFileAssociations\.docx\shell\OutMark";
+        assert_eq!(new.parents, [DOCX]);
+        let keys: Vec<&str> = new.entries.iter().map(|entry| entry.key.as_str()).collect();
+        assert_eq!(
+            keys,
+            [
+                format!(r"{PDF}\shell\02convert.pdf_to_docx"),
+                format!(r"{DOCX}\shell\01open"),
+                format!(r"{DOCX}\shell\02convert.docx_to_pdf"),
+            ]
+        );
+        assert_eq!(new.entries[0].label, "Convert to Word");
+        assert_eq!(new.entries[0].command, command_line(EXE, Verb::Convert, "pdf_to_docx"));
+    }
+
+    /// A registry in memory: the values of each key. `fail_on` makes writing that key fail.
+    #[derive(Default)]
+    struct Memory {
+        keys: RefCell<BTreeMap<String, BTreeMap<String, String>>>,
+        fail_on: Option<String>,
+    }
+
+    impl Keys for Memory {
+        fn exists(&self, key: &str) -> bool {
+            self.keys.borrow().keys().any(|k| k == key || k.starts_with(&format!(r"{key}\")))
+        }
+
+        fn get(&self, key: &str, name: &str) -> Option<String> {
+            self.keys.borrow().get(key)?.get(name).cloned()
+        }
+
+        fn set(&self, key: &str, name: &str, value: &str) -> io::Result<()> {
+            if self.fail_on.as_deref() == Some(key) {
+                return Err(io::Error::other("denied"));
+            }
+            self.keys.borrow_mut().entry(key.into()).or_default().insert(name.into(), value.into());
+            Ok(())
+        }
+
+        fn delete(&self, key: &str) -> io::Result<()> {
+            self.keys.borrow_mut().retain(|k, _| k != key && !k.starts_with(&format!(r"{key}\")));
+            Ok(())
+        }
+    }
+
+    impl Memory {
+        /// The entries of the PDF submenu: name, text and exe they run.
+        fn pdf_menu(&self) -> Vec<(String, String, String)> {
+            let keys = self.keys.borrow();
+            let prefix = format!(r"{PDF}\shell\");
+            let names = keys.keys().filter_map(|k| k.strip_prefix(&prefix)).filter(|name| !name.contains('\\'));
+            names
+                .map(|name| {
+                    let text = keys[&format!("{prefix}{name}")]["MUIVerb"].clone();
+                    let command = &keys[&format!(r"{prefix}{name}\command")][""];
+                    (name.to_string(), text, command.split('"').nth(1).unwrap().to_string())
+                })
+                .collect()
+        }
+    }
+
+    /// The tools and texts of a version that also converts PDF to Word.
+    fn new_version(exe: &str, open: &str) -> (Vec<ToolDescriptor>, Plan) {
+        let mut tools = tools();
+        tools.push(tool("pdf_to_docx", &["pdf"]));
+        let mut l = labels();
+        l.open = open.into();
+        l.convert.insert("pdf_to_docx".into(), "Convert to Word".into());
+        let plan = plan_add(&tools, exe, "io.example.outmark", &l).unwrap();
+        (tools, plan)
+    }
+
+    fn row(name: &str, text: &str, exe: &str) -> (String, String, String) {
+        (name.into(), text.into(), exe.into())
+    }
+
+    /// A start of a release build: `repair_at_startup`, and then the window calls `refresh`.
+    fn release_start(keys: &Memory, exe: &str, (tools, plan): &(Vec<ToolDescriptor>, Plan)) {
+        registry::repair(keys, tools, exe).unwrap();
+        registry::refresh(keys, tools, exe, plan).unwrap();
+    }
+
+    const NEW_EXE: &str = r"D:\New\OutMark.exe";
+
+    /// The menu that version 0.3.0, at `EXE`, wrote.
+    fn old_menu() -> Memory {
+        let keys = Memory::default();
+        registry::add(&keys, &plan_add(&tools(), EXE, "io.example.outmark", &labels()).unwrap()).unwrap();
+        keys
+    }
+
+    #[test]
+    fn a_new_version_adds_its_entries_to_the_menu_it_finds() {
+        // over the old one, and in another folder: the menu is of the copy opened last
+        for exe in [EXE, NEW_EXE] {
+            let keys = old_menu();
+            release_start(&keys, exe, &new_version(exe, "Abrir"));
+            assert_eq!(
+                keys.pdf_menu(),
+                [
+                    row("01open", "Abrir", exe),
+                    row("02convert.pdf_to_docx", "Convert to Word", exe),
+                    row("02convert.pdf_to_md", "Convert to Markdown", exe),
+                ]
+            );
+            // a second start changes nothing
+            let before = keys.keys.borrow().clone();
+            release_start(&keys, exe, &new_version(exe, "Abrir"));
+            assert_eq!(*keys.keys.borrow(), before);
+        }
+    }
+
+    #[test]
+    fn a_development_build_only_changes_the_texts() {
+        // it does not repair, so the menu still runs the installed copy
+        let keys = old_menu();
+        let (tools, plan) = new_version(NEW_EXE, "Abrir");
+        registry::refresh(&keys, &tools, NEW_EXE, &plan).unwrap();
+        assert_eq!(
+            keys.pdf_menu(),
+            [row("01open", "Abrir", EXE), row("02convert.pdf_to_md", "Convert to Markdown", EXE)]
+        );
+    }
+
+    #[test]
+    fn a_start_without_a_menu_creates_none() {
+        let keys = Memory::default();
+        release_start(&keys, EXE, &new_version(EXE, "Abrir"));
+        assert!(keys.keys.borrow().is_empty());
+        assert!(!registry::installed(&keys, &tools()));
+    }
+
+    #[test]
+    fn a_failure_leaves_the_old_menu_and_no_half_entry() {
+        let mut keys = old_menu();
+        let before = keys.keys.borrow().clone();
+        keys.fail_on = Some(format!(r"{PDF}\shell\02convert.pdf_to_docx\command"));
+        let (tools, plan) = new_version(EXE, "Open in OutMark");
+        assert!(registry::refresh(&keys, &tools, EXE, &plan).is_err());
+        assert_eq!(*keys.keys.borrow(), before);
     }
 
     #[test]

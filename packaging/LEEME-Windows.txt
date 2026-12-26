@@ -91,7 +91,8 @@ La primera vez que abres OutMark pregunta si quieres añadir al menú del
 clic derecho un submenú "OutMark". Si dices que no, puedes añadirlo
 después en Configuración, en "Clic derecho".
 
-- En los PDF: "Abrir en OutMark" y "Convertir a Markdown".
+- En los PDF: "Abrir en OutMark", "Convertir a Markdown" y "Convertir a
+  Word". "Abrir" usa la herramienta "PDF → Markdown".
 - En los .md y .markdown: "Abrir en OutMark" y "Convertir a PDF".
 - En Windows 11 sale en "Mostrar más opciones".
 - "Convertir" no abre ninguna ventana: guarda el resultado junto al
@@ -108,7 +109,13 @@ después en Configuración, en "Clic derecho".
 Para quitarlo, entra en Configuración y pulsa "Quitar" en "Clic derecho".
 Hazlo ANTES de borrar la carpeta de OutMark: si no, las entradas se quedan
 en el menú sin funcionar. Si mueves la carpeta, abre OutMark una vez y
-corrige la ruta de las entradas.
+corrige la ruta de las entradas. Lo mismo con una versión nueva: al
+abrirla, añade al menú las entradas que falten.
+
+Si tienes dos copias de OutMark, el menú usa la última que abriste. Para
+volver a una versión anterior, quita antes el menú en la nueva y añádelo
+después en la anterior: esta no conoce las entradas más nuevas y se
+quedarían en el menú.
 
 
 PARA DESINSTALARLO

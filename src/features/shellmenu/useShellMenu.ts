@@ -74,8 +74,8 @@ export function useShellMenu(tools: ToolDescriptor[], language: Language): Shell
       });
   }, [status, toolIds, language]);
 
-  // The entries follow the language of the window. Only their texts: this never adds them,
-  // nor points them at this copy of the app.
+  // The entries follow the language of the window. It runs once at every start too, which adds
+  // the entries of new tools. It never adds a menu that is not there.
   const installed = status?.installed === true;
   useEffect(() => {
     if (!installed || toolIds === "" || written.current === language) return;

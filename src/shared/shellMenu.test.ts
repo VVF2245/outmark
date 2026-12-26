@@ -8,21 +8,23 @@ import { shellMenuLabels, shouldAsk, shouldRestore } from "./shellMenu.ts";
 const spanish = (key: string) => es[key];
 const english = (key: string) => en[key];
 
-test("labels in Spanish for both tools", () => {
-  assert.deepEqual(shellMenuLabels(["pdf_to_md", "md_to_pdf"], spanish), {
+test("labels in Spanish for every tool", () => {
+  assert.deepEqual(shellMenuLabels(["md_to_pdf", "pdf_to_md", "pdf_to_docx"], spanish), {
     open: "Abrir en OutMark",
     convert: {
       pdf_to_md: "Convertir a Markdown",
+      pdf_to_docx: "Convertir a Word",
       md_to_pdf: "Convertir a PDF",
     },
   });
 });
 
-test("labels in English for both tools", () => {
-  assert.deepEqual(shellMenuLabels(["pdf_to_md", "md_to_pdf"], english), {
+test("labels in English for every tool", () => {
+  assert.deepEqual(shellMenuLabels(["md_to_pdf", "pdf_to_md", "pdf_to_docx"], english), {
     open: "Open in OutMark",
     convert: {
       pdf_to_md: "Convert to Markdown",
+      pdf_to_docx: "Convert to Word",
       md_to_pdf: "Convert to PDF",
     },
   });

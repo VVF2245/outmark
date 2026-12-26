@@ -93,7 +93,8 @@ The first time you open OutMark, it asks whether you want to add an
 "OutMark" submenu to the right-click menu. If you say no, you can add it
 later in Settings, under "Right-click menu".
 
-- On PDF files: "Open in OutMark" and "Convert to Markdown".
+- On PDF files: "Open in OutMark", "Convert to Markdown" and "Convert to
+  Word". "Open" uses the "PDF → Markdown" tool.
 - On .md and .markdown files: "Open in OutMark" and "Convert to PDF".
 - In Windows 11 it is under "Show more options".
 - "Convert" opens no window: it saves the result next to the original and
@@ -109,7 +110,13 @@ later in Settings, under "Right-click menu".
 To remove it, go to Settings and click "Remove" under "Right-click menu".
 Do it BEFORE you delete the OutMark folder: otherwise the entries stay in
 the menu and do not work. If you move the folder, open OutMark once and
-it fixes the path of the entries.
+it fixes the path of the entries. The same goes for a new version: when
+you open it, it adds the entries that are missing from the menu.
+
+If you have two copies of OutMark, the menu uses the one you opened last.
+To go back to an older version, first remove the menu in the new one and
+then add it in the old one: the old one does not know the newer entries,
+and they would stay in the menu.
 
 
 HOW TO UNINSTALL IT

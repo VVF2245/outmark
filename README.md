@@ -69,14 +69,15 @@ Choose the paper size, margins and font size, and get a PDF with the same typogr
 
 OutMark can add an "OutMark" submenu to the right-click menu of your files. The first time you open the app, it asks whether you want them; you can add or remove them later in Settings, under "Right-click menu".
 
-- **PDF files:** "Open in OutMark" and "Convert to Markdown".
+- **PDF files:** "Open in OutMark", "Convert to Markdown" and, in versions after 0.3.0, "Convert to Word".
 - **Markdown files (`.md`, `.markdown`):** "Open in OutMark" and "Convert to PDF".
 - **Convert** opens no window. The results are saved next to the original files, and a notification tells you when it is done. If a file has warnings or errors, OutMark opens on the Jobs screen with that batch.
 - **Open** shows the tool with the files in its list and your saved options. You click Convert, and the results are saved next to the original files; "Save in the folder" sends one to your output folder instead. If OutMark is already open, it uses the same window.
 - **Several files:** select them all and use the entry once. They go together as a single batch. Files of the wrong type are skipped, and you are told. Explorer may hide the submenu when more than 15 files are selected.
 - **Windows 11:** the submenu is in "Show more options".
-- **Installed version:** uninstalling OutMark removes the entries too. Installing a new version over the old one keeps them.
+- **Installed version:** uninstalling OutMark removes the entries too. Installing a new version over the old one keeps them and adds the new ones.
 - **Portable zip: remove them before you delete the OutMark folder.** Otherwise the entries stay in the menu, broken. Remove them in Settings. If you move the folder, open OutMark once and it fixes the path of the entries.
+- **More than one copy:** the menu runs the copy you opened last. To go back to an older version, remove the menu first in the new one and add it again in the old one: the old one does not know the newer entries, and they would stay behind.
 
 ### Yours to set up
 

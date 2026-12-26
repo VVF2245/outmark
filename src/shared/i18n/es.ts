@@ -225,6 +225,7 @@ export const es: Record<string, string> = {
   "settings.menu.failed": "No se pudo cambiar el menú",
   "menu.open": "Abrir en OutMark",
   "menu.convert.pdf_to_md": "Convertir a Markdown",
+  "menu.convert.pdf_to_docx": "Convertir a Word",
   "menu.convert.md_to_pdf": "Convertir a PDF",
   "menuAsk.title": "¿Añadir OutMark al menú del clic derecho?",
   "menuAsk.body": "Añade un submenú «OutMark», con «Abrir» y «Convertir», al menú de los PDF y los Markdown. En Windows 11 salen en «Mostrar más opciones».",
