@@ -1,7 +1,8 @@
 ﻿OutMark for Windows
 ===================
 
-OutMark converts PDF to Markdown and Markdown to PDF on your computer.
+OutMark converts PDF to Markdown or Word, and Markdown to PDF, on your
+computer.
 It needs no internet and no account, and your documents never leave your
 computer.
 
@@ -42,8 +43,8 @@ IMPORTANT
 HOW TO USE IT
 -------------
 
-1. On the home screen, choose what you want to do: "PDF → Markdown" or
-   "Markdown → PDF".
+1. On the home screen, choose what you want to do: "Markdown → PDF",
+   "PDF → Markdown" or "PDF → Word".
 2. Drag your files into the window or click "Browse files…".
 3. If you want, change the options. Each one explains what it is for.
 4. Click "Convert". The button shows how many files you are about to
@@ -73,6 +74,11 @@ IF SOMETHING GOES WRONG
 - The result is not perfect: a PDF does not store its structure well, so
   the conversion is approximate. The warnings of each file are shown
   below it, on the "Jobs" screen.
+
+- The Word file does not look like the PDF: it is a document to edit, with
+  its headings, lists, tables and images, not an exact copy. It does not
+  keep the columns or the fonts. It opens with Word, Google Docs or
+  LibreOffice.
 
 - The window is blank or the program does not open: install
   "Microsoft Edge WebView2 Runtime", free, from the Microsoft page:

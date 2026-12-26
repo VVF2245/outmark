@@ -1,7 +1,7 @@
 @startuml modelo-conceptual-herramientas-trabajos
 ' Modelo conceptual (herramientas, peticiones y trabajos) — generado a partir de:
 ' crates/core/src/tool.rs, crates/core/src/job.rs, crates/core/src/error.rs, crates/core/src/file_info.rs,
-' crates/tools/src/registry.rs, md_to_pdf.rs, pdf_to_md.rs
+' crates/tools/src/registry.rs, md_to_pdf.rs, pdf_to_md.rs, pdf_to_docx.rs
 ' Revísalo: puede contener decisiones de modelado discutibles.
 hide methods
 hide empty members
@@ -13,6 +13,7 @@ interface Tool
 
 class MdToPdf
 class PdfToMd
+class PdfToDocx
 
 class ToolDescriptor {
   id : String
@@ -94,6 +95,7 @@ class FileInfo {
 
 Tool <|.. MdToPdf
 Tool <|.. PdfToMd
+Tool <|.. PdfToDocx
 Tool "1" -- "1" ToolDescriptor : describe >
 
 ToolDescriptor "1" *-- "0..*" OptionSpec : options
@@ -142,5 +144,10 @@ note left of PdfToMd
   pdf_to_md: pdf -> md
   opciones: mode, images, firstPage,
   lastPage, repeatedText
+end note
+
+note left of PdfToDocx
+  pdf_to_docx: pdf -> docx
+  opciones: las de pdf_to_md
 end note
 @enduml

@@ -1,7 +1,7 @@
 //! Input checks and output naming shared by the tools.
 
 use std::fs::{File, OpenOptions};
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use outmark_core::ConversionError;
@@ -63,6 +63,17 @@ pub fn claim_path(wanted: &Path, also_free: &dyn Fn(&Path) -> bool) -> io::Resul
     }
 }
 
+/// Writes `bytes` to a new file named as [`claim_path`] does, and returns its name. If writing
+/// fails, no half-written file is left.
+pub fn write_new(wanted: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
+    let (target, mut file) = claim_path(wanted, &|_| true)?;
+    if let Err(e) = file.write_all(bytes) {
+        let _ = std::fs::remove_file(&target);
+        return Err(e);
+    }
+    Ok(target)
+}
+
 /// Creates a folder named `name` inside `parent` that nobody else has: `name`, then
 /// `name (1)`, `name (2)`... Like [`claim_path`], the folder is created in the same step that
 /// finds the name, so two jobs cannot choose the same one.
@@ -91,6 +102,15 @@ mod tests {
         let second = claim_dir(dir.path(), "report").unwrap();
         assert!(first.ends_with("report") && first.is_dir());
         assert!(second.ends_with("report (1)") && second.is_dir());
+    }
+
+    #[test]
+    fn a_new_file_never_replaces_another() {
+        let dir = TempDir::new("write-new");
+        let wanted = dir.path().join("a.pdf");
+        assert_eq!(write_new(&wanted, b"one").unwrap(), wanted);
+        assert!(write_new(&wanted, b"two").unwrap().ends_with("a (1).pdf"));
+        assert_eq!(std::fs::read(&wanted).unwrap(), b"one");
     }
 
     #[test]

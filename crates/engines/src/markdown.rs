@@ -288,7 +288,7 @@ impl<'a> Reader<'a> {
                     }
                 }
                 match self.load_image(&dest_url) {
-                    Some(id) => imgs.push(Block::new(BlockKind::Image { asset: id, alt })),
+                    Some(id) => imgs.push(Block::new(BlockKind::Image { asset: id, alt, width_pt: None })),
                     None => out.push(Inline::Emphasis(vec![Inline::Text(format!(
                         "[missing image: {dest_url}]"
                     ))])),

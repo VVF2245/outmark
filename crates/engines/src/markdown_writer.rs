@@ -172,7 +172,7 @@ impl Writer<'_> {
                 format!("{fence}{}\n{code}\n{fence}", lang.as_deref().unwrap_or(""))
             }
             BlockKind::Table { aligns, header, rows } => self.table(aligns, header, rows),
-            BlockKind::Image { asset, alt } => match self.doc.asset(asset) {
+            BlockKind::Image { asset, alt, .. } => match self.doc.asset(asset) {
                 Some(a) => {
                     let path = format!("{}/{}.{}", self.images_dir, a.id.0, extension(a));
                     if !self.images.iter().any(|i| i.path == path) {
@@ -402,8 +402,8 @@ mod tests {
     fn images_are_returned_for_the_caller_to_save() {
         let document = Document {
             blocks: vec![
-                Block::new(BlockKind::Image { asset: AssetId("img-1".into()), alt: "a [pic]".into() }),
-                Block::new(BlockKind::Image { asset: AssetId("img-1".into()), alt: "again".into() }),
+                Block::new(BlockKind::Image { asset: AssetId("img-1".into()), alt: "a [pic]".into(), width_pt: None }),
+                Block::new(BlockKind::Image { asset: AssetId("img-1".into()), alt: "again".into(), width_pt: None }),
             ],
             assets: vec![
                 Asset { id: AssetId("img-1".into()), mime: "image/png".into(), data: vec![1, 2] },
@@ -419,7 +419,7 @@ mod tests {
     #[test]
     fn image_links_survive_spaces_and_accents_in_the_folder_name() {
         let document = Document {
-            blocks: vec![Block::new(BlockKind::Image { asset: AssetId("img-1".into()), alt: String::new() })],
+            blocks: vec![Block::new(BlockKind::Image { asset: AssetId("img-1".into()), alt: String::new(), width_pt: None })],
             assets: vec![Asset { id: AssetId("img-1".into()), mime: "image/png".into(), data: vec![1] }],
             ..Default::default()
         };
@@ -432,7 +432,7 @@ mod tests {
     #[test]
     fn image_paths_encode_percent_hash_and_question_mark() {
         let document = Document {
-            blocks: vec![Block::new(BlockKind::Image { asset: AssetId("img-1".into()), alt: String::new() })],
+            blocks: vec![Block::new(BlockKind::Image { asset: AssetId("img-1".into()), alt: String::new(), width_pt: None })],
             assets: vec![Asset { id: AssetId("img-1".into()), mime: "image/png".into(), data: vec![1] }],
             ..Default::default()
         };

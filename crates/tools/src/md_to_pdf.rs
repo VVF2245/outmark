@@ -1,6 +1,5 @@
 //! Markdown -> PDF tool.
 
-use std::io::Write;
 use std::path::Path;
 
 use outmark_core::{
@@ -10,7 +9,7 @@ use outmark_core::{
 use outmark_engines::markdown::parse_markdown;
 use outmark_engines::pdf::{Paper, PdfOptions, render_pdf};
 
-use crate::paths::{check_extension, claim_path, output_path};
+use crate::paths::{check_extension, output_path, write_new};
 
 pub struct MdToPdf;
 
@@ -92,11 +91,7 @@ impl Tool for MdToPdf {
             let pdf = render_pdf(&parsed.document, &options)?;
             cancel.check()?;
 
-            let (target, mut file) = claim_path(&output_path(input, request.output_dir.as_deref(), "pdf"), &|_| true)?;
-            if let Err(e) = file.write_all(&pdf) {
-                let _ = std::fs::remove_file(&target);
-                return Err(e.into());
-            }
+            let target = write_new(&output_path(input, request.output_dir.as_deref(), "pdf"), &pdf)?;
             outcome.outputs.push(target.to_string_lossy().into_owned());
             progress.report((i as f32 + 1.0) / total);
         }

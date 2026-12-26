@@ -1,7 +1,8 @@
 ﻿OutMark para Mac
 ================
 
-OutMark convierte PDF a Markdown y Markdown a PDF en tu ordenador.
+OutMark convierte PDF a Markdown o a Word, y Markdown a PDF, en tu
+ordenador.
 No necesita internet ni una cuenta, y tus documentos no salen de tu equipo.
 
 
@@ -31,8 +32,8 @@ CÓMO ABRIRLO
 CÓMO SE USA
 -----------
 
-1. En la pantalla de inicio, elige qué quieres hacer: "PDF → Markdown" o
-   "Markdown → PDF".
+1. En la pantalla de inicio, elige qué quieres hacer: "Markdown → PDF",
+   "PDF → Markdown" o "PDF → Word".
 2. Arrastra tus ficheros a la ventana o pulsa "Buscar ficheros…".
 3. Si quieres, cambia las opciones. Cada una explica para qué sirve.
 4. Pulsa "Convertir". El botón muestra cuántos ficheros vas a convertir,
@@ -62,6 +63,11 @@ SI ALGO NO VA BIEN
 - El resultado no queda perfecto: un PDF no guarda bien su estructura,
   así que la conversión es aproximada. Los avisos de cada fichero salen
   debajo de él, en la pantalla "Trabajos".
+
+- El Word no se ve igual que el PDF: es un documento para editar, con sus
+  títulos, listas, tablas e imágenes, no una copia exacta. No conserva las
+  columnas ni el tipo de letra. Se abre con Word, Google Docs o
+  LibreOffice.
 
 - El Mac dice que la aplicación "está dañada": no suele ser verdad, es otra
   forma del aviso de seguridad. Si te fías de quien te la pasó, abre la

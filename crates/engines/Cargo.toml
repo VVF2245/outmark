@@ -17,6 +17,8 @@ typst-assets = { version = "0.15.1", features = ["fonts"] }
 pdfium-render = "0.9.5"
 image = { version = "0.25", default-features = false, features = ["png"] }
 unicode-normalization = "0.1.26"
+# A `.docx` is a zip. Only the compression it uses, in pure Rust.
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 serde_json = "1"
